@@ -33,6 +33,14 @@ classifiers = [
 torch = ["torch>=2.0.0", "numpy>=1.24.0"]
 jupyter = ["ipython>=8.0.0"]
 benchmark = ["torch>=2.0.0", "torchvision>=0.15.0", "numpy>=1.24.0"]
+all = [
+    "torch>=2.0.0",
+    "numpy>=1.24.0",
+    "ipython>=8.0.0",
+    "torchvision>=0.15.0",
+]
+
+[dependency-groups]
 dev = [
     "build>=1.2.0",
     "coverage>=6.5.0",    # 6.x for Python 3.8 compatibility
@@ -40,22 +48,19 @@ dev = [
     "wheel>=0.40.0",
     "ruff>=0.14.0",
 ]
-all = [
-    "torch>=2.0.0",
-    "numpy>=1.24.0",
-    "ipython>=8.0.0",
-    "torchvision>=0.15.0",
-    "build>=1.2.0",
-    "coverage>=6.5.0",     # 6.x for Python 3.8 compatibility
-    "setuptools>=65.0.0",
-    "wheel>=0.40.0",
-    "ruff>=0.14.0",
-]
-
 
 [build-system]
-requires = ["setuptools>=42", "wheel"]
+requires = ["setuptools>=65.0.0", "wheel>=0.40.0"]
 build-backend = "setuptools.build_meta"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "setup.py" },
+    { file = "src/telex/telexsys/*.c" },
+    { file = "src/telex/telexsys/*.cc" },
+    { file = "src/telex/telexsys/*.h" },
+]
 
 # code settings
 [tool.ruff]
@@ -64,9 +69,6 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "RUF"]
-
-[tool.setuptools.dynamic]
-version = { attr = "telex.__version__" }
 
 [project.scripts]
 telex = "telex.__main__:main"
