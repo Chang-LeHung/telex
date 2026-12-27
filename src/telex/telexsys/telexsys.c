@@ -134,6 +134,28 @@ PyUnicode_start_with(PyObject* filename, const char* str) {
 }
 
 static inline int
+path_contains_prefix(const char* filepath, const char* prefix) {
+    if (!prefix || prefix[0] == '\0') {
+        return 0;
+    }
+#ifdef _WIN32
+    size_t filepath_len = strlen(filepath);
+    size_t prefix_len = strlen(prefix);
+    if (filepath_len < prefix_len) {
+        return 0;
+    }
+    for (size_t i = 0; i <= filepath_len - prefix_len; i++) {
+        if (_strnicmp(filepath + i, prefix, prefix_len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+#else
+    return strstr(filepath, prefix) != NULL;
+#endif
+}
+
+static inline int
 is_stdlib_or_third_party(SamplerObject* sampler, PyObject* filename) {
     // Assert that std_path is initialized
     assert(sampler->std_path != NULL);
@@ -151,31 +173,54 @@ is_stdlib_or_third_party(SamplerObject* sampler, PyObject* filename) {
         return 1;
     }
 
-    // Check if the file is in standard library using std_path
-    // On Windows, use case-insensitive comparison
-#ifdef _WIN32
-    // Convert both paths to lowercase for comparison
-    size_t filepath_len = strlen(filepath);
-    size_t std_path_len = strlen(sampler->std_path);
-
-    // Safety check for buffer overflow
-    if (filepath_len < std_path_len) {
-        return 0;
-    }
-
-    // Check if filepath contains std_path (case-insensitive)
-    for (size_t i = 0; i <= filepath_len - std_path_len; i++) {
-        if (_strnicmp(filepath + i, sampler->std_path, std_path_len) == 0) {
-            return 1;
-        }
-    }
-#else
-    // Unix: use case-sensitive comparison
-    if (strstr(filepath, sampler->std_path) != NULL) {
+    // Check if the file is in standard library using std_path or its realpath
+    if (path_contains_prefix(filepath, sampler->std_path)) {
         return 1;
     }
-#endif
+    if (sampler->std_realpath != NULL &&
+        path_contains_prefix(filepath, sampler->std_realpath)) {
+        return 1;
+    }
     return 0;
+}
+
+static char*
+init_std_realpath(const char* std_path) {
+    // Resolve symlinks (e.g. Homebrew /opt/homebrew/opt/python@... -> Cellar/...)
+    if (!std_path) {
+        return NULL;
+    }
+    char* resolved = NULL;
+    PyObject* os_module = PyImport_ImportModule("os");
+    if (os_module) {
+        PyObject* path_obj = PyObject_GetAttrString(os_module, "path");
+        if (path_obj) {
+            PyObject* realpath_fn =
+                PyObject_GetAttrString(path_obj, "realpath");
+            if (realpath_fn && PyCallable_Check(realpath_fn)) {
+                PyObject* result =
+                    PyObject_CallFunction(realpath_fn, "s", std_path);
+                if (result && PyUnicode_Check(result)) {
+                    const char* resolved_str = PyUnicode_AsUTF8(result);
+                    if (resolved_str && strcmp(resolved_str, std_path) != 0) {
+                        size_t len = strlen(resolved_str);
+                        resolved = (char*)malloc(len + 1);
+                        if (resolved) {
+                            strcpy(resolved, resolved_str);
+                        }
+                    }
+                }
+                Py_XDECREF(result);
+            }
+            Py_XDECREF(realpath_fn);
+            Py_DECREF(path_obj);
+        }
+        Py_DECREF(os_module);
+    }
+    if (PyErr_Occurred()) {
+        PyErr_Clear();
+    }
+    return resolved;
 }
 
 static char*
@@ -974,6 +1019,10 @@ Sampler_dealloc(SamplerObject* self) {
         free(self->std_path);
         self->std_path = NULL;
     }
+    if (self->std_realpath) {
+        free(self->std_realpath);
+        self->std_realpath = NULL;
+    }
     if (self->tree) {
         FreeTree(self->tree);
     }
@@ -989,6 +1038,10 @@ Sampler_clear(SamplerObject* self) {
     if (self->std_path) {
         free(self->std_path);
         self->std_path = NULL;
+    }
+    if (self->std_realpath) {
+        free(self->std_realpath);
+        self->std_realpath = NULL;
     }
     if (self->tree) {
         FreeTree(self->tree);
@@ -1010,6 +1063,7 @@ Sampler_new(PyTypeObject* type,
         self->sampling_thread = NULL;
         self->regex_patterns = NULL;
         self->std_path = NULL;
+        self->std_realpath = NULL;
         self->sampling_interval = PyLong_FromLong(10000);  // 10ms
         if (!self->sampling_interval) {
             Py_DECREF(self);
@@ -1024,7 +1078,7 @@ Sampler_new(PyTypeObject* type,
             return NULL;
         }
 
-        // Initialize std_path
+        // Initialize std_path and resolved realpath
         self->std_path = init_std_path();
         if (!self->std_path) {
             Py_DECREF(self);
@@ -1032,6 +1086,7 @@ Sampler_new(PyTypeObject* type,
                             "Failed to initialize std_path");
             return NULL;
         }
+        self->std_realpath = init_std_realpath(self->std_path);
 
         return (PyObject*)self;
     }
@@ -1511,6 +1566,10 @@ AsyncSampler_clear(AsyncSamplerObject* self) {
         free(self->base.std_path);
         self->base.std_path = NULL;
     }
+    if (self->base.std_realpath) {
+        free(self->base.std_realpath);
+        self->base.std_realpath = NULL;
+    }
     if (self->base.tree) {
         FreeTree(self->base.tree);
         self->base.tree = NULL;
@@ -1539,6 +1598,7 @@ AsyncSampler_new(PyTypeObject* type,
         self->base.sampling_tid = 0;
         self->base.regex_patterns = NULL;
         self->base.std_path = NULL;
+        self->base.std_realpath = NULL;
         self->base.sampling_interval = PyLong_FromLong(10000);  // 10ms
         if (!self->base.sampling_interval) {
             Py_DECREF(self);
@@ -1553,7 +1613,7 @@ AsyncSampler_new(PyTypeObject* type,
             return NULL;
         }
 
-        // Initialize std_path
+        // Initialize std_path and resolved realpath
         self->base.std_path = init_std_path();
         if (!self->base.std_path) {
             Py_DECREF(self);
@@ -1561,6 +1621,7 @@ AsyncSampler_new(PyTypeObject* type,
                             "Failed to initialize std_path");
             return NULL;
         }
+        self->base.std_realpath = init_std_realpath(self->base.std_path);
 
         self->buf_size = BUF_SIZE;
         self->buf = malloc(self->buf_size);

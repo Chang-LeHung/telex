@@ -61,10 +61,16 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
 
-      - name: Sync dependencies and build extensions
-        run: |
-          uv sync --frozen --all-extras
-          uv build
+      - name: Sync dependencies (Python 3.8 without PyTorch)
+        if: matrix.python-version == '3.8'
+        run: uv sync --frozen --extra jupyter
+
+      - name: Sync dependencies
+        if: matrix.python-version != '3.8'
+        run: uv sync --frozen --all-extras
+
+      - name: Build distributions
+        run: uv build
 
       - name: Run tests with retry (Attempt 1) - Unix
         if: runner.os != 'Windows'
