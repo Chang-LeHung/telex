@@ -38,7 +38,7 @@ class ChromeTraceConverter:
 
     def load_trace(self) -> None:
         """Load trace events from the JSON file."""
-        with open(self.trace_file) as f:
+        with open(self.trace_file, encoding="utf-8") as f:
             data = json.load(f)
             self.events = data.get("traceEvents", [])
 
@@ -221,7 +221,7 @@ class ChromeTraceConverter:
             output_file: Path to the output folded file
         """
         output_path = Path(output_file)
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             for stack_line, count in sorted(self.stacks.items()):
                 f.write(f"{stack_line} {count}\n")
 
@@ -319,11 +319,10 @@ def main():
     )
 
     parser.add_argument(
-        "-s",
-        "--svg",
-        metavar="SVG_FILE",
-        dest="svg_file",
-        help="Generate SVG flame graph and save to specified file",
+        "--html",
+        metavar="HTML_FILE",
+        dest="html_file",
+        help="Generate interactive HTML flame graph and save to specified file",
     )
 
     parser.add_argument(
@@ -345,8 +344,8 @@ def main():
         "--height",
         metavar="HEIGHT",
         type=int,
-        default=15,
-        help="Height of each frame in pixels (default: 15)",
+        default=20,
+        help="Height of each frame in pixels (default: 20)",
     )
 
     parser.add_argument(
@@ -393,10 +392,15 @@ def main():
         help="Render inverted flame graph with root frame at the top",
     )
 
+    try:
+        from ._telexsys import __version__ as _telex_version
+    except Exception:  # pragma: no cover
+        _telex_version = "0.1.0"
+
     parser.add_argument(
         "--version",
         action="version",
-        version="%(prog)s 1.0.0",
+        version=f"%(prog)s {_telex_version}",
     )
 
     args = parser.parse_args()
@@ -465,8 +469,8 @@ def main():
                 f"[bold cyan]{file_size:,}[/bold cyan] bytes"
             )
 
-        # Generate SVG flame graph if requested
-        if args.svg_file:
+        # Generate HTML flame graph if requested
+        if args.html_file:
             if args.verbose:
                 console.print("\n[cyan]Generating flame graph...[/cyan]")
 
@@ -474,7 +478,7 @@ def main():
                 from telex.flamegraph import FlameGraph
 
                 # Read the folded file
-                with open(output_file) as f:
+                with open(output_file, encoding="utf-8") as f:
                     lines = f.readlines()
 
                 if args.verbose:
@@ -504,23 +508,23 @@ def main():
                         f"[bold magenta]{fg.total_samples:,}[/bold magenta] samples"
                     )
 
-                # Generate SVG
-                svg = fg.generate_svg()
+                # Generate HTML
+                html_content = fg.generate_html()
 
                 # Save to file
-                with open(args.svg_file, "w") as f:
-                    f.write(svg)
+                with open(args.html_file, "w", encoding="utf-8") as f:
+                    f.write(html_content)
 
                 console.print(
                     f"[green]✓[/green] Flame graph saved to: "
-                    f"[bold yellow]{args.svg_file}[/bold yellow]"
+                    f"[bold yellow]{args.html_file}[/bold yellow]"
                 )
 
                 if args.verbose:
-                    svg_size = Path(args.svg_file).stat().st_size
+                    html_size = Path(args.html_file).stat().st_size
                     console.print(
-                        f"[green]✓[/green] SVG file size: "
-                        f"[bold cyan]{svg_size:,}[/bold cyan] bytes"
+                        f"[green]✓[/green] HTML file size: "
+                        f"[bold cyan]{html_size:,}[/bold cyan] bytes"
                     )
 
             except ImportError as e:  # pragma: no cover
@@ -529,7 +533,7 @@ def main():
                     f"flamegraph module - {e}"
                 )
                 err_console.print(
-                    "SVG generation skipped. Make sure telex is properly installed."
+                    "HTML generation skipped. Make sure telex is properly installed."
                 )
             except Exception as e:
                 err_console.print(

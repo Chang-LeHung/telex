@@ -5,14 +5,14 @@ Usage:
     1) In a notebook, load the extension once:
              %load_ext telex.jupyter
 
-    2) Profile a cell with CLI-like options and render SVG inline:
+    2) Profile a cell with CLI-like options and render interactive HTML inline:
              %%telex --interval 8000 --ignore-frozen --focus-mode --width 1200
              # your python code here
 
-    3) Optionally store SVG text into a variable (without printing text):
-             %%telex --var svg_text
+    3) Optionally store HTML text into a variable (without printing text):
+             %%telex --var html_text
              # your code
-         Then access the SVG content via that variable in the notebook.
+         Then access the HTML content via that variable in the notebook.
 
 Supported options (mirroring ``telex`` CLI flags that affect sampling):
     --interval INT         Sampling interval in microseconds (default: 8000)
@@ -25,30 +25,31 @@ Supported options (mirroring ``telex`` CLI flags that affect sampling):
     --regex-patterns P     Regex pattern to filter stacks (repeatable)
     --tree-mode            Use call site line numbers
     --inverted             Render inverted flame graphs
-    --width INT            SVG width (default: 1200)
+    --width INT            Flame graph width hint (default: 1200)
 
 Jupyter-specific options:
-    --var NAME             Store the generated SVG string into ``NAME``.
+    --var NAME             Store the generated HTML string into ``NAME``.
 
 Notes:
     - The sampler runs with SIGPROF and must start from the main thread (Jupyter
         kernels typically execute code on the main thread).
     - If the cell raises, the sampler is finalised and the exception propagates.
-    - Generated SVG and folded data are stored in temporary files, read back into
+    - Generated HTML and folded data are stored in temporary files, read back into
         the notebook, and then removed.
 """
 
 from __future__ import annotations
 
 import argparse
-import contextlib
+import html as html_lib
 import os
 import shlex
+import tempfile
 from pathlib import Path
 
 from IPython.core.interactiveshell import InteractiveShell
 from IPython.core.magic import Magics, cell_magic, magics_class
-from IPython.display import SVG, display
+from IPython.display import HTML, display
 
 from .config import TeleXSamplerConfig
 from .environment import CodeMode, clear_resources, telex_env, telex_finalize
@@ -110,7 +111,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--var",
         type=str,
         default=None,
-        help="Store generated SVG text into a variable in user namespace",
+        help="Store generated HTML text into a variable in user namespace",
     )
 
     return parser
@@ -124,10 +125,10 @@ class TeleXMagics(Magics):
 
     @cell_magic
     def telex(self, line: str, cell: str) -> None:
-        """Profile the cell with TeleX and render SVG inline.
+        """Profile the cell with TeleX and render interactive HTML flamegraph inline.
 
-        Displays SVG inline only. If --var is given, also stores the SVG string
-        into the specified user variable. Does not print or return text.
+        Displays HTML inline in an isolated iframe. If --var is given, also stores
+        the HTML string into the specified user variable. Does not print or return text.
         """
         root = os.getpid()
         try:
@@ -148,68 +149,79 @@ class TeleXMagics(Magics):
 
         defaults = TeleXSamplerConfig()
         if getattr(args, "verbose", None) is None:
-            args.verbose = defaults.verbose
+            args.verbose = False
         if getattr(args, "merge", None) is None:
             args.merge = defaults.merge
 
         config = TeleXSamplerConfig.from_namespace(args)
-        config.verbose = getattr(args, "verbose", True)
+        config.verbose = bool(args.verbose)
 
         config.folded_save = False
         config.input = None
         config.cmd = None
         config.module = None
-        config.verbose = False
 
-        finalize_exc: Exception | None = None
-        finalize_needed = False
-        try:
-            with telex_env(config, CodeMode.PyString) as (global_dict, sampler):
-                finalize_needed = True
-                assert sampler is not None
-                assert global_dict is not None
+        with tempfile.TemporaryDirectory(prefix="telex-jupyter-") as tmpdir:
+            html_path = Path(tmpdir) / "result.html"
+            config.output = str(html_path)
 
-                # Make existing notebook variables available during execution
-                user_ns = self.shell.user_ns  # type: ignore[attr-defined]
-                preserved = {key: global_dict.get(key) for key in _RESERVED_GLOBAL_KEYS}
-                global_dict.update(user_ns)
-                global_dict.update(
-                    {key: value for key, value in preserved.items() if value is not None}
-                )
-
-                pyc = compile(cell, "<telex-cell>", "exec")
-                if not config.fork_server:
-                    sampler.start()
-                exec(pyc, global_dict, global_dict)
-
-                # Propagate definitions back to the notebook namespace
-                for name, value in global_dict.items():
-                    if name in _RESERVED_GLOBAL_KEYS:
-                        continue
-                    user_ns[name] = value
-        finally:
+            finalize_exc: Exception | None = None
+            finalize_needed = False
             try:
-                if finalize_needed:
-                    telex_finalize()
-            except Exception as exc:  # pragma: no cover - defensive safeguard
-                finalize_exc = exc
+                with telex_env(config, CodeMode.PyString) as (global_dict, sampler):
+                    finalize_needed = True
+                    assert sampler is not None
+                    assert global_dict is not None
+
+                    # Make existing notebook variables available during execution
+                    user_ns = self.shell.user_ns  # type: ignore[attr-defined]
+                    preserved = {
+                        key: global_dict.get(key) for key in _RESERVED_GLOBAL_KEYS
+                    }
+                    global_dict.update(user_ns)
+                    global_dict.update(
+                        {
+                            key: value
+                            for key, value in preserved.items()
+                            if value is not None
+                        }
+                    )
+
+                    pyc = compile(cell, "<telex-cell>", "exec")
+                    if not config.fork_server:
+                        sampler.start()
+                    exec(pyc, global_dict, global_dict)
+
+                    # Propagate definitions back to the notebook namespace
+                    for name, value in global_dict.items():
+                        if name in _RESERVED_GLOBAL_KEYS:
+                            continue
+                        user_ns[name] = value
             finally:
-                clear_resources()
+                try:
+                    if finalize_needed:
+                        telex_finalize()
+                except Exception as exc:  # pragma: no cover - defensive safeguard
+                    finalize_exc = exc
+                finally:
+                    clear_resources()
 
-        if finalize_exc:
-            raise finalize_exc
+            if finalize_exc:
+                raise finalize_exc
 
-        if os.getpid() == root:
-            svg_path = Path("result.svg")
-            svg_text = svg_path.read_text(encoding="utf-8")
-            for path in (svg_path,):
-                with contextlib.suppress(FileNotFoundError):
-                    if path.exists():
-                        path.unlink()
-            display(SVG(svg_text))
-            if getattr(args, "var", None):
-                # Save SVG string to a notebook variable, without printing
-                self.shell.user_ns[args.var] = svg_text  # type: ignore[attr-defined]
+            if os.getpid() == root:
+                html_text = html_path.read_text(encoding="utf-8")
+                escaped_srcdoc = html_lib.escape(html_text, quote=True)
+                iframe = (
+                    f'<iframe srcdoc="{escaped_srcdoc}" '
+                    'style="width:100%;height:760px;'
+                    "border:1px solid rgba(128,128,128,0.22);"
+                    'border-radius:8px;background:#f8f9fa;"></iframe>'
+                )
+                display(HTML(iframe))
+                if getattr(args, "var", None):
+                    # Save HTML string to a notebook variable, without printing
+                    self.shell.user_ns[args.var] = html_text  # type: ignore[attr-defined]
 
 
 def load_ipython_extension(ipython: InteractiveShell) -> None:

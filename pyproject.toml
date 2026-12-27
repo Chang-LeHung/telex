@@ -1,11 +1,20 @@
 [project]
 name = "telex"
 version = "0.1.0"
-description = "A Python diagnostic tool."
+description = "A low-overhead Python sampling profiler and diagnostic tool with interactive HTML flame graphs."
 authors = [{ name = "changlehung", email = "changlehung@gmail.com" }]
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.8"
+keywords = [
+    "profiler",
+    "flamegraph",
+    "python",
+    "performance",
+    "sampling",
+    "diagnostics",
+    "pytorch",
+]
 dependencies = [
     "rich>=14.0.0",
     "rich-argparse>=1.7.0",
@@ -20,6 +29,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Intended Audience :: Developers",
     "Operating System :: MacOS",
     "Operating System :: POSIX :: Linux",
@@ -28,6 +38,12 @@ classifiers = [
     "Topic :: Software Development :: Bug Tracking",
     "Topic :: System :: Logging",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Chang-LeHung/telex"
+Repository = "https://github.com/Chang-LeHung/telex"
+Issues = "https://github.com/Chang-LeHung/telex/issues"
+Changelog = "https://github.com/Chang-LeHung/telex/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
 torch = ["torch>=2.0.0", "numpy>=1.24.0"]
@@ -65,7 +81,7 @@ cache-keys = [
 # code settings
 [tool.ruff]
 line-length = 90
-target-version = "py313"
+target-version = "py38"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "RUF"]

@@ -29,7 +29,7 @@ from .sampler import (
 IS_WINDOWS = sys.platform == "win32" or platform.system() == "Windows"
 
 # Type alias for the sampler that can be either type based on platform
-SamplerType = Union[TelexSysAsyncWorkerSampler, TelexSysSampler]  # noqa
+SamplerType = Union[TelexSysAsyncWorkerSampler, TelexSysSampler]
 
 # String constants
 CMD_SEPARATOR: Final = "--"
@@ -170,8 +170,8 @@ class Environment:
     _spawnv_passfds = util.spawnv_passfds
 
     # Class attributes to store singleton instances
-    _sampler: None | SamplerType = None
-    _args: None | TeleXSamplerConfig = None
+    _sampler: SamplerType | None = None
+    _args: TeleXSamplerConfig | None = None
 
     def __new__(cls):
         """Prevent instantiation of Environment class."""
@@ -180,7 +180,7 @@ class Environment:
         )
 
     @classmethod
-    def get_sampler(cls) -> None | SamplerType:
+    def get_sampler(cls) -> SamplerType | None:
         """Get the singleton sampler instance."""
         return cls._sampler
 
@@ -192,7 +192,7 @@ class Environment:
         cls._sampler = sampler
 
     @classmethod
-    def get_args(cls) -> None | TeleXSamplerConfig:
+    def get_args(cls) -> TeleXSamplerConfig | None:
         """Get the singleton args instance."""
         return cls._args
 
@@ -487,13 +487,15 @@ class FlameGraphSaver:
         full_path: bool = False,
         inverted: bool = False,
         width: int = 1200,
-        output: str = "result.svg",
+        output: str = "result.html",
         verbose: bool = False,
         folded_save: bool = False,
         folded_file: str = "result.folded",
         merge: bool = True,
         debug: bool = False,
         timeout: float = 10,
+        interval: int | None = None,
+        time_mode: str | None = None,
     ) -> None:
         self.sampler = sampler
         self.full_path = full_path
@@ -506,6 +508,8 @@ class FlameGraphSaver:
         self.merge = merge
         self.debug = debug
         self.timeout_limit = timeout
+        self.interval = interval
+        self.time_mode = time_mode
         self.site_path = site.getsitepackages()[0]
         self.work_dir = os.getcwd()
         self.title = TITLE
@@ -516,7 +520,7 @@ class FlameGraphSaver:
         self.timeout = False
         self.pid = os.getpid()
 
-    def _save_svg(self, filename: str) -> None:
+    def _save_html(self, filename: str) -> None:
         fg = FlameGraph(
             self.lines,
             title=TITLE,
@@ -525,12 +529,14 @@ class FlameGraphSaver:
             work_dir=self.work_dir,
             inverted=self.inverted,
             width=self.width,
+            interval=self.interval,
+            time_mode=self.time_mode,
         )
 
         fg.parse_input()
-        svg_content = fg.generate_svg()
-        with open(filename, "w+") as fp:
-            fp.write(svg_content)
+        html_content = fg.generate_html()
+        with open(filename, "w+", encoding="utf-8") as fp:
+            fp.write(html_content)
 
         if fg.sample_count < _MIN_SAMPLE_COUNT:
             logger.log_warning_panel(
@@ -540,7 +546,7 @@ class FlameGraphSaver:
             )
 
     def _save_folded(self, filename: str) -> None:
-        with open(filename, "w+") as fp:
+        with open(filename, "w+", encoding="utf-8") as fp:
             for idx, line in enumerate(self.lines):
                 if idx < len(self.lines) - 1:
                     fp.write(line + "\n")
@@ -552,10 +558,10 @@ class FlameGraphSaver:
         return [f"Process({pid});" + line for line in lines]
 
     def _single_process_root(self) -> None:
-        self._save_svg(self.output)
+        self._save_html(self.output)
         if self.verbose:
             logger.log_success_panel(
-                f"Process {self.pid} saved the profiling data to the svg file {self.output}"  # noqa: E501
+                f"Process {self.pid} saved the profiling data to the html file {self.output}"  # noqa: E501
             )
         if self.folded_save:
             self._save_folded(self.folded_file)
@@ -565,13 +571,13 @@ class FlameGraphSaver:
                 )
 
     def _single_process_child(self) -> None:
-        # filename: pid-ppid.svg pid-ppid.folded
+        # filename: pid-ppid.html pid-ppid.folded
         if not self.merge:
-            filename = f"{self.pid}-{os.getppid()}.svg"
-            self._save_svg(filename)
+            filename = f"{self.pid}-{os.getppid()}.html"
+            self._save_html(filename)
             if self.debug:
                 logger.log_success_panel(
-                    f"Process {self.pid} saved the profiling data to the svg file {filename}"  # noqa: E501
+                    f"Process {self.pid} saved the profiling data to the html file {filename}"  # noqa: E501
                 )
             if self.folded_save:
                 filename = f"{self.pid}-{os.getppid()}.folded"
@@ -600,7 +606,7 @@ class FlameGraphSaver:
 
             def load_chidren_file():
                 for file in foldeds:
-                    with open(file, "r+") as fp:
+                    with open(file, "r+", encoding="utf-8") as fp:
                         lines = fp.readlines()
                     os.unlink(file)
                     if self.debug:
@@ -610,10 +616,10 @@ class FlameGraphSaver:
                     self.lines.extend([line.strip() for line in lines])
 
             load_chidren_file()
-            self._save_svg(self.output)
+            self._save_html(self.output)
             if self.verbose:
                 logger.log_success_panel(
-                    f"Root process {self.pid} collected the profiling data to svg "
+                    f"Root process {self.pid} collected the profiling data to html "
                     f"file {self.output}"
                 )
             if self.folded_save:
@@ -624,11 +630,11 @@ class FlameGraphSaver:
                         f"{foldeds} to the folded file {self.folded_file}"
                     )
         else:
-            self._save_svg(self.output)
+            self._save_html(self.output)
             if self.verbose:
                 logger.log_success_panel(
                     f"Root process {self.pid} saved the profiling data to"
-                    f" the svg file {self.output}"
+                    f" the html file {self.output}"
                 )
             if self.folded_save:
                 self._save_folded(self.folded_file)
@@ -648,7 +654,7 @@ class FlameGraphSaver:
 
             def load_chidren_file():
                 for file in foldeds:
-                    with open(file, "r+") as fp:
+                    with open(file, "r+", encoding="utf-8") as fp:
                         lines = fp.readlines()
                     os.unlink(file)
                     if self.debug:
@@ -666,11 +672,11 @@ class FlameGraphSaver:
                     f" to the folded file {filename}"
                 )
         else:
-            filename = f"{self.pid}-{os.getppid()}.svg"
-            self._save_svg(filename)
+            filename = f"{self.pid}-{os.getppid()}.html"
+            self._save_html(filename)
             if self.debug:
                 logger.log_success_panel(
-                    f"Process {self.pid} saved the profiling data to the svg file {filename}"  # noqa: E501
+                    f"Process {self.pid} saved the profiling data to the html file {filename}"  # noqa: E501
                 )
             if self.folded_save:
                 filename = f"{self.pid}-{os.getppid()}.folded"
@@ -765,6 +771,8 @@ def _do_save():
         merge=current_args.merge,
         debug=current_args.debug,
         timeout=current_args.timeout,
+        interval=current_args.interval,
+        time_mode=current_args.time,
     )
     saver.save()
     if current_args.debug:

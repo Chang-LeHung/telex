@@ -1,3 +1,4 @@
-recursive-include src/telex *.h *.c *.cc *.pyi py.typed *.js
+recursive-include src/telex *.h *.c *.cc *.pyi py.typed *.html
 include README.md
 include LICENSE
+include CHANGELOG.md

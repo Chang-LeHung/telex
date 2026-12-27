@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TeleX Logo Mark">
+  <rect width="64" height="64" rx="15" fill="#111827"/>
+  <!-- 270deg precision optical scope housing -->
+  <path d="M46 35a16 16 0 1 1-16-16" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
+  <!-- X diagnostic crosshair -->
+  <path d="M23 28L37 42M37 28L23 42" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
+  <!-- Concentric remote telemetry signal arcs -->
+  <path d="M35.4 20A16 16 0 0 1 45 29.6" fill="none" stroke="#f97316" stroke-width="3.8" stroke-linecap="round"/>
+  <path d="M37.4 12.8A23.5 23.5 0 0 1 52.2 27.6" fill="none" stroke="#f97316" stroke-width="3.6" stroke-linecap="round" opacity="0.55"/>
+  <!-- Live focal beacon -->
+  <circle cx="30" cy="35" r="3" fill="#f97316"/>
+</svg>

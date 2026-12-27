@@ -242,7 +242,7 @@ def profile(req: TeleXRequest, resp: TeleXResponse):
             "--interval",
             type=int,
             default=1000,
-            help="Interval in milliseconds",
+            help="Interval in microseconds",
         )
         parser.add_argument(
             "--ignore-frozen",

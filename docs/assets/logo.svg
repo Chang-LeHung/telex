@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 76" width="248" height="76" role="img" aria-label="TeleX — Remote Python Profiler &amp; Diagnostics">
+  <!-- Concentric Remote Telemetry Scope + X -->
+  <g transform="translate(8, 6)">
+    <path d="M50 34a20 20 0 1 1-20-20" fill="none" stroke="#111827" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M21 25L39 43M39 25L21 43" fill="none" stroke="#111827" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M36.5 15.1A20 20 0 0 1 48.9 27.5" fill="none" stroke="#ea580c" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M38.8 7.5A28 28 0 0 1 56.5 25.2" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="30" cy="34" r="3.6" fill="#ea580c"/>
+  </g>
+  <!-- Crisp Wordmark -->
+  <text x="82" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-1.6" fill="#111827">Tele<tspan fill="#c2410c">X</tspan></text>
+</svg>

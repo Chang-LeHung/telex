@@ -9,19 +9,13 @@ build_debug: compile_commands
 
 clean:
 	make -C src/$(PKG_DIR)/telexsys clean
-	rm -rf dist build compile_commands.json src/$(PKG_NAME).egg-info .coverage .coverage.* *.svg *.folded coverage.xml htmlcov
+	rm -rf dist build compile_commands.json src/$(PKG_NAME).egg-info .coverage .coverage.* *.html *.svg *.folded coverage.xml htmlcov
 
 sync:
 	@uv sync
 
 install:
 	@uv sync
-
-docs:
-	@make -C docs html
-
-clear_docs:
-	@make -C docs clean
 
 compile_commands:
 	@export TELEX_FLAGS="-DTELEX_TEST -g -O0" && bear -- uv run --no-sync python setup.py build_ext --inplace
@@ -58,4 +52,4 @@ test:
 	elapsed=$$(echo "$$end - $$start" | bc); \
 	printf "TEST TIME: %.3f seconds\n" $$elapsed
 
-.PHONY: build build_debug clean sync install docs clear_docs compile_commands lint coverage test
+.PHONY: build build_debug clean sync install compile_commands lint coverage test

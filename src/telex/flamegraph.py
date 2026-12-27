@@ -2,11 +2,8 @@
 Python FlameGraph Generator
 ============================
 
-This script generates an interactive flame graph SVG from stack trace data.
-Similar to Brendan Gregg's flamegraph.pl, but implemented in pure Python.
-
-Usage:
-  python flamegraph.py [options] input_file > output.svg
+Generates a modern, self-contained interactive HTML flame graph report
+from folded stack trace data.
 
 Input format:
   Each line should contain a semicolon-separated stack trace followed by a space and a count:
@@ -16,64 +13,85 @@ Input format:
 
 from __future__ import annotations
 
-import collections
-import hashlib
+import datetime
+import functools
 import html
+import json
 import os
+import re
 import sys
-import textwrap
 from collections import defaultdict
+from typing import Any
+
+# Pattern matching standard TeleX frames: "<file>:<func>:<lineno>"
+# Uses greedy match on file so Windows drive letters (e.g. C:\a\b.py:fn:12) work cleanly.
+_FRAME_WITH_LINE_RE = re.compile(r"^(.*):([^:]+):(\d+)$")
+_THREAD_NAME_RE = re.compile(
+    r"^(?:MainThread|Dummy-\d+|Thread-\d+|Thread\([^)]+\)|ThreadPoolExecutor.*|.*Thread)$"
+)
+_TEMPLATE_PLACEHOLDER_RE = re.compile(r"__TELEX_(?:ORIENTATION|TITLE|DATA_JSON)__")
+_STDLIB_PY_RE = re.compile(r"(?:^|/)python3\.\d+/")
+_TELEX_PKG_DIR = os.path.dirname(os.path.abspath(__file__)).replace("\\", "/").lower()
 
 
-# Python 3.8 compatibility helper
-def _removeprefix(text: str, prefix: str) -> str:
-    """Remove prefix from string (compatible with Python 3.8)."""
-    if sys.version_info >= (3, 9):  # noqa: UP036
-        # Python 3.9+: use built-in str.removeprefix
-        return text.removeprefix(prefix)
+@functools.lru_cache(maxsize=1)
+def _load_html_template() -> str:
+    """Load and cache the self-contained HTML report template from disk."""
+    base = os.path.dirname(os.path.abspath(__file__))
+    template_path = os.path.join(base, "flamegraph_template.html")
+    with open(template_path, encoding="utf-8") as f:
+        return f.read()
+
+
+def _short_location(file_path: str, line: int | None) -> str:
+    """Build a compact human-readable file:line label."""
+    if not file_path:
+        return ""
+    norm = file_path.replace("\\", "/")
+    parts = [p for p in norm.split("/") if p]
+    if len(parts) >= 2:
+        short = f"{parts[-2]}/{parts[-1]}"
+    elif parts:
+        short = parts[-1]
     else:
-        # Python 3.8: manual implementation
-        if text.startswith(prefix):
-            return text[len(prefix) :]
-        return text
+        short = file_path
+    return f"{short}:{line}" if line is not None else short
 
 
 class FlameGraph:
+    """Builds a structured call tree and renders an interactive HTML flame graph."""
+
+    SCHEMA_VERSION = 2
+
     class Node:
-        __slots__ = ("children", "depth", "name", "parent", "total", "width", "x")
+        __slots__ = (
+            "children",
+            "depth",
+            "name",
+            "parent",
+            "self_samples",
+            "total",
+        )
 
         def __init__(self, name: str):
-            """
-            Initialize a flame graph node with the given name.
-
-            Args:
-                name (str): The name of the node.
-
-            Attributes:
-                name (str): Node identifier.
-                total (int): Total value associated with this node.
-                children (dict): Child nodes organized by name.
-                x (int): X-coordinate position for visualization.
-                depth (int): Depth level in the flame graph hierarchy.
-            """
+            """Initialize a flame graph node with the given name."""
             self.name = name
             self.total = 0
+            self.self_samples = 0
             self.children: dict[str, FlameGraph.Node] = {}
-            self.x: float = 0
             self.depth = 0
-            self.parent: None | FlameGraph.Node = None
-            self.width: float = 0
+            self.parent: FlameGraph.Node | None = None
 
-        def __str__(self):
+        def __str__(self) -> str:
             return f"{self.name} ({self.total})"
 
-        def __repr__(self):
+        def __repr__(self) -> str:
             return f"{self.name} ({self.total})"
 
     def __init__(
         self,
         lines: list[str],
-        height: int = 15,
+        height: int = 20,
         width: int = 1200,
         minwidth: float = 0.1,
         title: str = "TeleX Flame Graph",
@@ -82,23 +100,25 @@ class FlameGraph:
         package_path: str = "",
         work_dir: str = "",
         inverted: bool = False,
+        interval: int | None = None,
+        time_mode: str | None = None,
     ) -> None:
         """Initialize a FlameGraph instance with given parameters.
 
         Args:
-            lines (list[str]): List of stack trace lines to process.
-            height (int): Height of the flame graph in lines (default: 15).
-            width (int): Width of the flame graph in characters (default: 1200).
-            minwidth (float): Minimum width percentage for a frame to be shown (default: 0.1).
-            title (str): Title of the flame graph (default: "Flame Graph").
-            countname (str): Label for the count/samples (default: "samples").
-            command (str): Command that generated the profile data.
-            package_path (str): Path to the package being analyzed.
-            work_dir (str): Working directory for the analysis.
-            inverted (bool): When True, render with the root frame at the top
-                (inverted flame graph). Defaults to False, which renders with
-                the root frame at the bottom.
-        """  # noqa: E501
+            lines: List of folded stack trace lines to process.
+            height: Target row height in pixels for flame graph frames (default: 20).
+            width: Nominal viewport width hint in pixels (default: 1200).
+            minwidth: Minimum width threshold in pixels (default: 0.1).
+            title: Report title (default: "TeleX Flame Graph").
+            countname: Unit label for counts/samples (default: "samples").
+            command: Command that generated the profile data.
+            package_path: Path to the Python environment / site-packages parent.
+            work_dir: Working directory for the profiled run.
+            inverted: When True, render with root frame at the top (icicle layout).
+            interval: Optional sampling interval in microseconds.
+            time_mode: Optional timer mode ("cpu" or "wall").
+        """
         self.lines = lines
         self.height = height
         self.width = width
@@ -109,32 +129,52 @@ class FlameGraph:
         self.work_dir = work_dir
         self.package_path = package_path
         self.inverted = inverted
+        self.interval = interval
+        self.time_mode = time_mode
+
         self.stacks: dict[str, int] = defaultdict(int)
         self.total_samples = 0
         self.max_depth = 0
-        self._svg_generated = False
-        self._cached_svg = ""
+        self._html_generated = False
+        self._cached_html = ""
+        self._file_cat_cache: dict[str, str] = {}
 
     def _parse_input(self) -> None:
-        """Parse input file and aggregate stack counts.
+        """Parse folded stack lines and aggregate stack counts.
+
+        Resets previously parsed state so repeated calls are idempotent.
+
         Example input line:
             func_a;func_b;func_c 100
         """
+        self.stacks = defaultdict(int)
+        self.total_samples = 0
+        self.max_depth = 0
+        self._html_generated = False
+        self._cached_html = ""
+
         for line in self.lines:
             line = line.strip()
             if not line:  # pragma: no cover
                 continue
 
-            # Split count and stack
             parts: list[str] = line.rsplit(" ", 1)
             if len(parts) != 2:  # pragma: no cover
                 print(f"Invalid line(ignored): {line}", file=sys.stderr)
                 continue
 
-            stack, count_str = parts
+            stack, count_str = parts[0].strip(), parts[1].strip()
+            if not stack:
+                print(f"Invalid line(ignored): {line}", file=sys.stderr)
+                continue
+
             try:
                 count = int(count_str)
             except ValueError:  # pragma: no cover
+                print(f"Invalid line(ignored): {line}", file=sys.stderr)
+                continue
+
+            if count <= 0:
                 print(f"Invalid line(ignored): {line}", file=sys.stderr)
                 continue
 
@@ -145,25 +185,15 @@ class FlameGraph:
             self.max_depth = max(self.max_depth, len(frames))
 
     def parse_input(self) -> None:
-        """Public interface for parsing input - delegates to private method."""
+        """Public interface for parsing input."""
         self._parse_input()
 
     @property
-    def sample_count(self):
+    def sample_count(self) -> int:
         return self.total_samples
 
-    def _build_call_tree(self):
-        """Builds a call tree from collected stack traces.
-
-        Processes each stack trace in self.stacks, splitting it into individual frames
-        and constructing a hierarchical tree structure where each node represents a
-        function call. The root node represents the entry point ('root'), and child
-        nodes represent subsequent function calls. Each node's total attribute is
-        incremented by the count of occurrences for that call path.
-
-        Returns:
-            Node: The root node of the constructed call tree with aggregated counts.
-        """
+    def _build_call_tree(self) -> FlameGraph.Node:
+        """Build a hierarchical call tree with inclusive and exclusive (self) counts."""
         root = self.Node("root")
 
         for stack, count in self.stacks.items():
@@ -171,248 +201,275 @@ class FlameGraph:
             node = root
             node.total += count
 
-            for frame in frames:
+            for depth, frame in enumerate(frames, start=1):
                 if frame not in node.children:
                     child = self.Node(frame)
-                    node.children[frame] = child
+                    child.depth = depth
                     child.parent = node
+                    node.children[frame] = child
 
                 node = node.children[frame]
                 node.total += count
 
+            node.self_samples += count
+
         return root
 
-    def _layout_tree(
-        self, node: Node, x: float, scale: float, L: float, R: float
-    ) -> None:
-        """Recursively layout a flame graph tree node and its children.
+    def _classify_file(self, file_path: str) -> str:
+        """Classify a source file path into a semantic layer."""
+        cached = self._file_cat_cache.get(file_path)
+        if cached is not None:
+            return cached
 
-        Args:
-            node: The current node to layout.
-            x: The starting x-coordinate for this node.
-            scale: Scaling factor to convert node values to pixel widths.
-            L: Left boundary constraint for node positioning.
-            R: Right boundary constraint for node positioning.
+        norm = file_path.replace("\\", "/")
+        lower = norm.lower()
 
-        The method calculates node width and position, enforces boundary constraints,
-        and recursively lays out children nodes from right to left.
-        """
-        node.width = node.total * scale
-        node.x = x - node.width
-        if node.x < L:
-            node.x = L
-        if node.x + node.width > R:  # pragma: no cover
-            node.width = R - node.x
-        sorted_children = list(reversed(node.children.values()))
-
-        for child in sorted_children:
-            child.depth = node.depth + 1
-
-        current_x = x
-        for child in sorted_children:
-            self._layout_tree(child, current_x, scale, node.x, node.x + node.width)
-            current_x -= child.width
-
-    def _collect_nodes_by_depth(self, root: Node) -> dict[int, list[Node]]:
-        """Collect nodes grouped by their depth using BFS traversal.
-
-        Args:
-            root: The root node of the tree to traverse.
-
-        Returns:
-            defaultdict: A dictionary mapping depth levels to lists of nodes at that depth.
-            Note: The root node (depth=0) is excluded from the results.
-        """  # noqa: E501
-        nodes_by_depth: dict[int, list[FlameGraph.Node]] = defaultdict(list)
-        queue = collections.deque([root])
-
-        while queue:
-            node = queue.popleft()
-            if node.depth > 0:
-                nodes_by_depth[node.depth].append(node)
-
-            children = list(node.children.values())
-            for child in children:
-                queue.append(child)
-
-        return nodes_by_depth
-
-    def generate_svg(self) -> str:
-        """Generate SVG flame graph with proper layout"""
-        if self._svg_generated:
-            return self._cached_svg
-
-        root = self._build_call_tree()
-        root.total = max(1, root.total)
-        self.total_samples = max(1, self.total_samples)
-        scale = (self.width - 20) / root.total
-        root.depth = 1
-        self._layout_tree(root, self.width - 10, scale, 10, self.width - 10)
-
-        nodes_by_depth = self._collect_nodes_by_depth(root)
-        max_depth = max(nodes_by_depth.keys()) if nodes_by_depth else 0
-
-        header_sections = [
-            ("Environment", self.package_path),
-            ("Working Directory", self.work_dir),
-            ("Command", self.command),
-        ]
-        header_line_height = 18
-        header_texts: list[str] = []
-        current_y = 44
-        header_line_count = 0
-        for label, value in header_sections:
-            content = f"{label}: {value}" if value else f"{label}:"
-            wrapped_lines = self._wrap_text_to_width(content, self.width - 40)
-            if not wrapped_lines:
-                wrapped_lines = [content]
-            for line in wrapped_lines:
-                header_texts.append(
-                    f'<text id="under_title" x="{self.width // 2}" '
-                    f'y="{current_y}">{html.escape(line)}</text>'
+        if "<frozen" in lower or "importlib._bootstrap" in lower:
+            cat = "frozen"
+        elif norm in ("<string>", "<telex-cell>", "<stdin>", "<module>"):
+            cat = "user"
+        elif norm.startswith("<") and norm.endswith(">"):
+            cat = "runtime"
+        elif (
+            lower.startswith(_TELEX_PKG_DIR + "/")
+            or "/site-packages/telex/" in lower
+            or "/dist-packages/telex/" in lower
+            or lower.startswith("telex/")
+            or lower.startswith("src/telex/")
+            or "/src/telex/" in lower
+        ):
+            cat = "telex"
+        elif "site-packages" in lower or "dist-packages" in lower:
+            cat = "third_party"
+        elif (
+            "/lib/python" in lower
+            or "/lib64/python" in lower
+            or "cpython-" in lower
+            or _STDLIB_PY_RE.search(lower) is not None
+        ):
+            cat = "stdlib"
+        else:
+            # Disambiguate stripped relative paths (process_stack_trace strips prefixes)
+            cat = "user"
+            if not os.path.isabs(file_path):
+                in_work = bool(
+                    self.work_dir and os.path.exists(os.path.join(self.work_dir, norm))
                 )
-                current_y += header_line_height
-                header_line_count += 1
+                if not in_work and self.package_path:
+                    site_cand = os.path.join(self.package_path, "site-packages", norm)
+                    pkg_cand = os.path.join(self.package_path, norm)
+                    if os.path.exists(site_cand):
+                        cat = "third_party"
+                    elif os.path.exists(pkg_cand):
+                        cat = "stdlib"
 
-        base_top_margin = 120
-        extra_lines = max(0, header_line_count - 3)
-        top_margin = base_top_margin + extra_lines * header_line_height
-        bottom_margin = 50
-        svg_height = max_depth * self.height + top_margin + bottom_margin
-        orientation = "inverted" if self.inverted else "standard"
+        self._file_cat_cache[file_path] = cat
+        return cat
 
-        # SVG header
-        svg = [
-            '<?xml version="1.0" standalone="no"?>',
-            '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">',
-            f'<svg version="1.1" width="{self.width}" height="{svg_height}" '
-            f'data-orientation="{orientation}"',
-            f'onload="init(evt)" viewBox="0 0 {self.width} {svg_height}"',
-            'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">',
-            "<!-- Flame graph stack visualization. See https://github.com/brendangregg/FlameGraph for latest version, and http://www.brendangregg.com/flamegraphs.html for examples. -->",  # noqa: E501
-            "<!-- NOTES:  -->",
-            "<defs>",
-            '<linearGradient id="background" y1="0" y2="1" x1="0" x2="0">',
-            '<stop stop-color="#eeeeee" offset="5%" />',
-            '<stop stop-color="#eeeeb0" offset="95%" />',
-            "</linearGradient>",
-            "</defs>",
-            '<style type="text/css">',
-            "text { font-family: Source Serif Pro, Palatino, gentium plus, Arial, sans-serif; font-size: 11px; fill: rgb(0, 0, 0);}",  # noqa: E501
-            "#search, #ignorecase { opacity: 0.9; cursor: pointer; }",
-            "#search:hover, #search.show, #ignorecase:hover, #ignorecase.show { opacity: 1; }",  # noqa: E501
-            "#subtitle { text-anchor: middle; font-color: rgb(160, 160, 160);}",
-            "#title { text-anchor: middle; font-size: 17px }",
-            "#under_title { text-anchor: middle; font-size: 13px }",
-            "#unzoom { cursor: pointer; }",
-            "#frames > *:hover { stroke: black; stroke-width: 0.5; cursor: pointer; }",
-            ".hide { display: none; }",
-            ".parent { opacity: 0.5; }",
-            "</style>",
-            '<script type="text/ecmascript">\n<![CDATA[',
-            self._get_javascript(),
-            "]]>\n</script>",
-            f'<rect x="0" y="0" width="{self.width}" height="{svg_height}" fill="url(#background)" rx="2" ry="2" />',  # noqa: E501
-            (
-                f'<text id="title" x="{self.width // 2}" y="24">'
-                f"{html.escape(self.title)}</text>"
-            ),
-        ]
-        svg.extend(header_texts)
-        svg.extend(
-            [
-                f'<text id="details" x="10" y="{svg_height - 10}"> </text>',
-                '<text id="unzoom" x="10" y="24" class="hide">Reset Zoom</text>',
-                f'<text id="search" x="{self.width - 110}" y="24">Search</text>',
-                f'<text id="ignorecase" x="{self.width - 30}" y="24">ic</text>',
-                f'<text id="matched" x="{self.width - 110}" y="{svg_height - 10}"> </text>',  # noqa E501
-                f'<g id="frames" data-orientation="{orientation}">',
-            ]
-        )
+    def _parse_frame(self, raw: str, depth: int) -> dict[str, Any]:
+        """Parse a raw frame string into structured metadata for rich visualization."""
+        if depth == 0 and raw == "root":
+            return {
+                "raw": "root",
+                "func": "All",
+                "file": "",
+                "line": None,
+                "loc": "",
+                "short_loc": "",
+                "cat": "runtime",
+            }
 
-        for depth in sorted(nodes_by_depth.keys()):
-            for node in nodes_by_depth[depth]:
-                if self.inverted:
-                    rect_y = top_margin + (depth - 1) * self.height
-                else:
-                    rect_y = svg_height - bottom_margin - depth * self.height
-                width = node.width
-                if width < self.minwidth:  # pragma: no cover
+        if raw.startswith("Process(") and raw.endswith(")"):
+            return {
+                "raw": raw,
+                "func": raw,
+                "file": "",
+                "line": None,
+                "loc": "",
+                "short_loc": "",
+                "cat": "process",
+            }
+
+        match = _FRAME_WITH_LINE_RE.match(raw)
+        if match:
+            file_part = match.group(1)
+            func_part = match.group(2)
+            # Guard against C++ scoped names like `aten::mm:123` or `cat::op:5`
+            if file_part and not file_part.endswith(":") and "::" not in file_part:
+                line_num = int(match.group(3))
+                loc = f"{file_part}:{line_num}"
+                return {
+                    "raw": raw,
+                    "func": func_part,
+                    "file": file_part,
+                    "line": line_num,
+                    "loc": loc,
+                    "short_loc": _short_location(file_part, line_num),
+                    "cat": self._classify_file(file_part),
+                }
+
+        # Check for thread frames (commonly top-level or Chrome trace Thread(tid))
+        if _THREAD_NAME_RE.match(raw) or (
+            depth == 1 and ":" not in raw and "/" not in raw and "\\" not in raw
+        ):
+            return {
+                "raw": raw,
+                "func": raw,
+                "file": "",
+                "line": None,
+                "loc": "",
+                "short_loc": "",
+                "cat": "thread",
+            }
+
+        # Generic fallback (e.g. Chrome trace C++ ops like `aten::mm` or `func (file)`)
+        cat = "frozen" if "<frozen" in raw else "user"
+        return {
+            "raw": raw,
+            "func": raw,
+            "file": "",
+            "line": None,
+            "loc": "",
+            "short_loc": "",
+            "cat": cat,
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize the parsed flame graph into the compact v2 JSON data format."""
+        root = self._build_call_tree()
+
+        frames: list[dict[str, Any]] = []
+        frame_index: dict[tuple[str, int], int] = {}
+
+        def intern_frame(raw: str, depth: int) -> int:
+            # Depth bucket distinguishes root (0), top-level (1), and deeper (2)
+            depth_bucket = 0 if depth == 0 else (1 if depth == 1 else 2)
+            key = (raw, depth_bucket)
+            idx = frame_index.get(key)
+            if idx is None:
+                idx = len(frames)
+                frame_index[key] = idx
+                frames.append(self._parse_frame(raw, depth))
+            return idx
+
+        # Iterative tree serialization to avoid RecursionError on deep stacks
+        encoded_tree: list[Any] | None = None
+        if root.total > 0:
+            root_fid = intern_frame(root.name, root.depth)
+            encoded_tree = [root_fid, root.total, root.self_samples]
+            stack: list[tuple[FlameGraph.Node, list[Any]]] = [(root, encoded_tree)]
+            while stack:
+                curr_node, curr_encoded = stack.pop()
+                if not curr_node.children:
                     continue
+                encoded_children: list[Any] = []
+                child_pairs: list[tuple[FlameGraph.Node, list[Any]]] = []
+                for ch in curr_node.children.values():
+                    ch_fid = intern_frame(ch.name, ch.depth)
+                    ch_encoded: list[Any] = [ch_fid, ch.total, ch.self_samples]
+                    encoded_children.append(ch_encoded)
+                    if ch.children:
+                        child_pairs.append((ch, ch_encoded))
+                curr_encoded.append(encoded_children)
+                # Push in reverse order to preserve left-to-right frame interning order
+                for pair in reversed(child_pairs):
+                    stack.append(pair)
 
-                color = self._get_color(node.name)
-                text = self._trim_text(node.name, width)
-                text_y = rect_y + self.height - 4.5
+        try:
+            from ._telexsys import __version__ as telex_version
+        except Exception:  # pragma: no cover
+            telex_version = ""
 
-                frame_svg = [
-                    "<g>",
-                    f"<title>{html.escape(node.name)} ({node.total} {self.countname}, {node.total / self.total_samples * 100:.2f}%)</title>",  # noqa: E501
-                    f'<rect x="{node.x}" y="{rect_y}" width="{width}" height="{self.height}" fill="{color}" rx="2" ry="2" />',  # noqa: E501
-                    (f'<text x="{node.x + 5}" y="{text_y}">{html.escape(text)}</text>'),
-                    "</g>",
-                ]
-                svg.extend(frame_svg)
+        meta = {
+            "title": self.title,
+            "countname": self.countname,
+            "command": self.command,
+            "package_path": self.package_path,
+            "work_dir": self.work_dir,
+            "inverted": self.inverted,
+            "width": self.width,
+            "height": self.height,
+            "minwidth": self.minwidth,
+            "total_samples": self.total_samples,
+            "max_depth": self.max_depth,
+            "unique_stacks": len(self.stacks),
+            "unique_frames": max(0, len(frames) - (1 if encoded_tree else 0)),
+            "interval_us": self.interval,
+            "time_mode": self.time_mode,
+            "telex_version": telex_version,
+            "generated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
 
-        svg.extend(["</g>", "</svg>"])
-        self._cached_svg = "\n".join(svg)
-        self._svg_generated = True
-        return self._cached_svg
+        return {
+            "version": self.SCHEMA_VERSION,
+            "meta": meta,
+            "frames": frames,
+            "tree": encoded_tree,
+        }
 
-    def _get_color(self, frame):
-        """Generate color for frame based on its name"""
-        # Hash function name to get consistent color
-        hash_val = int(hashlib.md5(frame.encode()).hexdigest()[:8], 16)
-        hue = hash_val % 360
-        sat = 35 + (hash_val % 30)
-        lum = 65 + (hash_val % 10)
-        return f"hsl({hue}, {sat}%, {lum}%)"
+    def _get_template(self) -> str:
+        """Return the cached self-contained HTML report template."""
+        return _load_html_template()
 
-    def _trim_text(self, text: str, width: float) -> str:
-        """Trim text to fit in the given width"""
-        if width / 6.5 < 3:
-            return ""
-        if len(text) * 6.5 <= width:
-            return text
-        max_chars = int(width / 6.5) - 2
-        return text[:max_chars] + ".."
+    def generate_html(self) -> str:
+        """Generate a self-contained interactive HTML flame graph report."""
+        if self._html_generated:
+            return self._cached_html
 
-    def _wrap_text_to_width(self, text: str, max_width: float) -> list[str]:
-        """Wrap text to fit within the given pixel width."""
-        if max_width <= 0:
-            return [text]
-        max_chars = max(int(max_width / 6.5), 1)
-        wrapped = textwrap.wrap(
-            text,
-            width=max_chars,
-            break_long_words=True,
-            break_on_hyphens=True,
+        payload = self.to_dict()
+        raw_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        # Escape HTML-significant chars and JS line separators for safe <script> embedding
+        json_data = (
+            raw_json.replace("&", "\\u0026")
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
         )
-        return wrapped or [text]
 
-    def _get_javascript(self):
-        """Return the JavaScript code for interactive features"""
-        base = os.path.dirname(os.path.abspath(__file__))
-        script = os.path.join(base, "script.js")
-        with open(script) as f:
-            content = f.read()
-        return content
+        orientation = "inverted" if self.inverted else "standard"
+        replacements = {
+            "__TELEX_ORIENTATION__": orientation,
+            "__TELEX_TITLE__": html.escape(self.title),
+            "__TELEX_DATA_JSON__": json_data,
+        }
+        template = self._get_template()
+        rendered = _TEMPLATE_PLACEHOLDER_RE.sub(
+            lambda m: replacements[m.group(0)], template
+        )
+
+        self._cached_html = rendered
+        self._html_generated = True
+        return self._cached_html
+
+
+def _strip_dir_prefix(item: str, prefix: str) -> str:
+    """Strip a directory prefix only on a path separator boundary."""
+    if not prefix:
+        return item
+    clean_prefix = prefix.rstrip("/\\")
+    if not clean_prefix:
+        return item
+    if item.startswith(clean_prefix + "/"):
+        return item[len(clean_prefix) + 1 :]
+    if item.startswith(clean_prefix + "\\"):
+        return item[len(clean_prefix) + 1 :]
+    return item
 
 
 def process_stack_trace(lines: list[str], site_path: str, work_dir: str) -> list[str]:
     res: list[str] = []
-    base_dir = "/".join(site_path.split("/")[:-1])
+    base_dir = os.path.dirname(site_path.rstrip("/\\")) if site_path else ""
     for line in lines:
         line = line.strip()
         if not line:  # pragma: no cover
             continue
         t = []
         for item in line.split(";"):
-            # Use version-aware removeprefix helper
-            item = _removeprefix(item, site_path)
-            item = _removeprefix(item, work_dir)
-            item = _removeprefix(item, base_dir)
-            # Remove leading slash if present
-            item = _removeprefix(item, "/")
+            item = _strip_dir_prefix(item, site_path)
+            item = _strip_dir_prefix(item, work_dir)
+            item = _strip_dir_prefix(item, base_dir)
+            item = item.lstrip("/\\")
             t.append(item)
         res.append(";".join(t))
     return res

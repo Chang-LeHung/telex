@@ -1,0 +1,3599 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-orientation="__TELEX_ORIENTATION__">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>__TELEX_TITLE__</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23111827'/%3E%3Cpath d='M46 35a16 16 0 1 1-16-16' fill='none' stroke='%23f8fafc' stroke-width='4.4' stroke-linecap='round'/%3E%3Cpath d='M23 28L37 42M37 28L23 42' fill='none' stroke='%23f8fafc' stroke-width='4.4' stroke-linecap='round'/%3E%3Cpath d='M35.4 20A16 16 0 0 1 45 29.6' fill='none' stroke='%23f97316' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M37.4 12.8A23.5 23.5 0 0 1 52.2 27.6' fill='none' stroke='%23f97316' stroke-width='4' stroke-linecap='round' opacity='.55'/%3E%3Ccircle cx='30' cy='35' r='3' fill='%23f97316'/%3E%3C/svg%3E" />
+<style>
+  :root,
+  [data-theme="light"] {
+    --bg-base: #f8f9fa;
+    --bg-elevated: #ffffff;
+    --bg-surface: #f1f3f5;
+    --bg-surface-2: #e9ecef;
+    --bg-hover: #e9ecef;
+    --border-subtle: #e5e7eb;
+    --border-default: #d1d5db;
+    --border-strong: #9ca3af;
+    --text-primary: #111827;
+    --text-secondary: #4b5563;
+    --text-muted: #6b7280;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --flame: #c2410c;
+    --flame-soft: #fff7ed;
+    --cyan: #0e7490;
+    --emerald: #047857;
+    --violet: #6d28d9;
+    --amber: #b45309;
+    --rose: #be123c;
+    --blue: #1d4ed8;
+    --teal: #0f766e;
+    --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.09);
+    --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.06);
+    --canvas-bg: #ffffff;
+    --tooltip-bg: #ffffff;
+    --scrollbar-track: #f3f4f6;
+    --scrollbar-thumb: #cbd5e1;
+  }
+
+  [data-theme="dark"] {
+    --bg-base: #0d1117;
+    --bg-elevated: #161b22;
+    --bg-surface: #1c2128;
+    --bg-surface-2: #262c36;
+    --bg-hover: #29303b;
+    --border-subtle: #2b313a;
+    --border-default: #373e47;
+    --border-strong: #4d5562;
+    --text-primary: #e6edf3;
+    --text-secondary: #9198a1;
+    --text-muted: #6e7681;
+    --accent: #58a6ff;
+    --accent-soft: rgba(88, 166, 255, 0.14);
+    --flame: #e37943;
+    --flame-soft: rgba(227, 121, 67, 0.14);
+    --cyan: #56d4dd;
+    --emerald: #3fb950;
+    --violet: #bc8cff;
+    --amber: #d29922;
+    --rose: #f778ba;
+    --blue: #58a6ff;
+    --teal: #39c5cf;
+    --shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.45);
+    --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.35);
+    --canvas-bg: #0d1117;
+    --tooltip-bg: #161b22;
+    --scrollbar-track: #0d1117;
+    --scrollbar-thumb: #30363d;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  .mono {
+    font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Custom scrollbars */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  .app-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 16px;
+    height: 48px;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  [data-theme="dark"] .brand-logo {
+    box-shadow: 0 0 0 1px var(--border-default);
+  }
+
+  .brand-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 13.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .pill-badge.flame {
+    background: var(--flame-soft);
+    color: var(--flame);
+    border-color: var(--border-subtle);
+  }
+
+  /* Segmented View Tabs */
+  .view-tabs {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-surface);
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid var(--border-subtle);
+    gap: 2px;
+  }
+
+  .view-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .view-tab:hover {
+    color: var(--text-primary);
+  }
+
+  .view-tab.active {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+
+  .view-tab .kbd {
+    font-size: 10px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-family: inherit;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    white-space: nowrap;
+  }
+
+  .icon-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border-color: var(--border-default);
+  }
+
+  .icon-btn.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .icon-btn.sq {
+    width: 28px;
+    padding: 0;
+  }
+
+  .icon-btn svg {
+    width: 13.5px;
+    height: 13.5px;
+    flex-shrink: 0;
+  }
+
+  /* Collapsible Run Metadata Bar */
+  .meta-drawer {
+    display: none;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 10px 18px;
+  }
+  .meta-drawer.open {
+    display: block;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px 18px;
+    max-width: 1600px;
+  }
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .meta-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .meta-val {
+    font-size: 12px;
+    color: var(--text-secondary);
+    word-break: break-all;
+  }
+
+  /* Main Container */
+  .main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 18px 20px;
+    gap: 12px;
+    max-width: 100%;
+  }
+
+  /* Executive KPI Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi-strip.collapsed {
+    display: none;
+  }
+
+  @media (max-width: 1080px) {
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .kpi-strip { grid-template-columns: 1fr; }
+    .view-tab .tab-label { display: none; }
+  }
+
+  .kpi-card {
+    position: relative;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 10px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+    transition: border-color 0.14s ease;
+  }
+
+  .kpi-card.clickable {
+    cursor: pointer;
+  }
+
+  .kpi-card.clickable:hover {
+    border-color: var(--border-strong);
+  }
+
+  .kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    color: var(--text-muted);
+  }
+
+  .kpi-tag {
+    font-size: 11px;
+    font-weight: 650;
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+  .kpi-tag.hot {
+    background: rgba(249, 115, 22, 0.16);
+    color: var(--flame);
+  }
+  .kpi-tag.cool {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .kpi-value {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .kpi-value-fn {
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kpi-bar {
+    height: 4px;
+    border-radius: 99px;
+    background: var(--bg-surface-2);
+    overflow: hidden;
+    display: flex;
+    margin-top: 2px;
+  }
+
+  .kpi-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.3s ease;
+  }
+
+  /* Category Breakdown Legend inside KPI or strip */
+  .cat-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 1px;
+  }
+  .cat-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+  .cat-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  /* View Panels */
+  .view-panel {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .view-panel.active {
+    display: flex;
+  }
+
+  /* Flamegraph Control Toolbar */
+  .fg-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 11px;
+  }
+
+  .fg-toolbar-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    padding: 0 6px 0 9px;
+    height: 30px;
+    min-width: 240px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .search-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .search-box svg {
+    width: 13px;
+    height: 13px;
+    color: var(--text-muted);
+    margin-right: 6px;
+    flex-shrink: 0;
+  }
+
+  .search-box input {
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 12px;
+    width: 155px;
+  }
+
+  .search-box input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .search-opt-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .search-opt-btn:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+  }
+  .search-opt-btn.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .match-pill {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 7px;
+    background: rgba(232, 121, 249, 0.15);
+    border: 1px solid rgba(232, 121, 249, 0.35);
+    color: #e879f9;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  [data-theme="light"] .match-pill {
+    color: #a21caf;
+    background: rgba(192, 38, 211, 0.1);
+  }
+  .match-pill.visible {
+    display: inline-flex;
+  }
+
+  .styled-select {
+    height: 30px;
+    padding: 0 24px 0 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 7px center;
+  }
+  .styled-select:hover {
+    border-color: var(--border-default);
+    background-color: var(--bg-hover);
+  }
+
+  .seg-mini {
+    display: inline-flex;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 7px;
+    padding: 2px;
+    height: 30px;
+  }
+  .seg-mini button {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 550;
+    padding: 0 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.13s;
+  }
+  .seg-mini button:hover {
+    color: var(--text-primary);
+  }
+  .seg-mini button.active {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  /* Flamegraph Card Container */
+  .fg-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 460px;
+  }
+
+  /* Breadcrumb & Minimap */
+  .fg-subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    min-height: 34px;
+  }
+
+  .breadcrumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px;
+    font-size: 11.5px;
+    min-width: 0;
+  }
+
+  .crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    cursor: pointer;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: all 0.12s;
+  }
+  .crumb:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+  .crumb.current {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .crumb-sep {
+    color: var(--text-muted);
+    font-size: 11px;
+    user-select: none;
+  }
+
+  .minimap-wrap {
+    position: relative;
+    height: 36px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--canvas-bg);
+    cursor: pointer;
+    overflow: hidden;
+  }
+  #minimap-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Main Canvas Viewport */
+  .fg-canvas-viewport {
+    position: relative;
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: var(--canvas-bg);
+    min-height: 360px;
+    max-height: calc(100vh - 330px);
+  }
+
+  #fg-canvas {
+    display: block;
+    width: 100%;
+    cursor: default;
+  }
+
+  /* Status Footer */
+  .fg-statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 12px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    min-height: 30px;
+  }
+  .fg-status-left {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .fg-status-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  /* Floating Tooltip */
+  .tooltip {
+    position: fixed;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.1s ease, transform 0.1s ease;
+    width: 332px;
+    max-width: calc(100vw - 24px);
+    background: var(--tooltip-bg);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    padding: 10px 12px;
+    box-shadow: var(--shadow-lg);
+  }
+  .tooltip.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .tt-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .tt-cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--bg-surface-2);
+    color: var(--text-secondary);
+  }
+  .tt-depth {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+  .tt-func {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    word-break: break-word;
+    margin-bottom: 2px;
+  }
+  .tt-file {
+    font-size: 11px;
+    color: var(--text-muted);
+    word-break: break-all;
+    margin-bottom: 9px;
+  }
+  .tt-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .tt-metric {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 7px;
+    padding: 6px 8px;
+  }
+  .tt-metric-lbl {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .tt-metric-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-top: 1px;
+  }
+  .tt-metric-sub {
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+  .tt-hint {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 6px;
+  }
+
+  /* Frame Inspector Slide-over Drawer */
+  .inspector-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .inspector-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .inspector-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 440px;
+    max-width: 94vw;
+    background: var(--bg-elevated);
+    border-left: 1px solid var(--border-default);
+    box-shadow: var(--shadow-lg);
+    z-index: 65;
+    transform: translateX(100%);
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+  }
+  .inspector-drawer.open {
+    transform: translateX(0);
+  }
+  .inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .inspector-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .inspector-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .stack-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stack-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    font-size: 11.5px;
+    transition: background 0.12s;
+  }
+  .stack-row:hover {
+    background: var(--bg-hover);
+  }
+  .stack-row-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-primary);
+  }
+  .stack-row-pct {
+    color: var(--text-secondary);
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  /* Tables (Hotspots, Sandwich, Call Tree) */
+  .panel-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .panel-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+
+  .filter-pills {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .filter-pill {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 550;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.13s;
+  }
+  .filter-pill:hover {
+    color: var(--text-primary);
+    border-color: var(--border-default);
+  }
+  .filter-pill.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .data-table-wrap {
+    flex: 1;
+    overflow: auto;
+    max-height: calc(100vh - 280px);
+  }
+
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  table.data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-default);
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  table.data-table thead th.sortable {
+    cursor: pointer;
+  }
+  table.data-table thead th.sortable:hover {
+    color: var(--text-primary);
+  }
+  table.data-table thead th.num,
+  table.data-table tbody td.num {
+    text-align: right;
+  }
+
+  table.data-table tbody tr {
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+  table.data-table tbody tr:hover {
+    background: var(--bg-hover);
+  }
+  table.data-table tbody td {
+    padding: 7px 12px;
+    vertical-align: middle;
+  }
+
+  .fn-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 440px;
+  }
+  .fn-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .loc-cell {
+    color: var(--text-muted);
+    font-size: 11.5px;
+    max-width: 300px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 135px;
+  }
+  .inline-bar {
+    width: 68px;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--bg-surface-2);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .inline-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+  }
+
+  .row-actions {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .tiny-btn {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .tiny-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  /* Sandwich Layout */
+  .sandwich-hero {
+    padding: 14px 16px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .sandwich-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1;
+    min-height: 400px;
+  }
+  @media (max-width: 900px) {
+    .sandwich-grid { grid-template-columns: 1fr; }
+  }
+  .sandwich-pane {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sandwich-pane:first-child {
+    border-right: 1px solid var(--border-subtle);
+  }
+  .sandwich-pane-head {
+    padding: 9px 14px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Call Tree */
+  .tree-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .tree-toggle:hover {
+    background: var(--bg-surface-2);
+    color: var(--text-primary);
+  }
+
+  /* Empty state */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 72px 24px;
+    gap: 10px;
+    color: var(--text-secondary);
+  }
+  .empty-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--flame);
+    margin-bottom: 4px;
+  }
+
+  /* Shortcuts Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-overlay.open {
+    display: flex;
+  }
+  .modal-box {
+    width: 420px;
+    max-width: 100%;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-weight: 650;
+  }
+  .shortcut-list {
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .shortcut-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-family: inherit;
+    font-weight: 600;
+    color: var(--text-primary);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-default);
+    border-radius: 5px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--bg-surface-2);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 550;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 120;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body data-orientation="__TELEX_ORIENTATION__">
+<div class="app-shell">
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true" style="background:transparent;">
+        <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
+          <rect width="64" height="64" rx="15" fill="#111827"/>
+          <path d="M46 35a16 16 0 1 1-16-16" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M23 28L37 42M37 28L23 42" stroke="#f8fafc" stroke-width="4.2" stroke-linecap="round"/>
+          <path d="M35.4 20A16 16 0 0 1 45 29.6" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
+          <path d="M37.4 12.8A23.5 23.5 0 0 1 52.2 27.6" stroke="#f97316" stroke-width="3.8" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="30" cy="35" r="3" fill="#f97316"/>
+        </svg>
+      </div>
+      <div class="brand-title-wrap">
+        <span class="brand-title" id="report-title">__TELEX_TITLE__</span>
+        <span class="pill-badge flame" id="time-mode-pill" style="display:none;"></span>
+        <span class="pill-badge" id="version-pill" style="display:none;"></span>
+      </div>
+    </div>
+
+    <nav class="view-tabs" role="tablist" aria-label="Profile views">
+      <button class="view-tab active" data-view="flame" role="tab" aria-selected="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        <span class="tab-label">Flame Graph</span>
+        <span class="kbd">1</span>
+      </button>
+      <button class="view-tab" data-view="hotspots" role="tab" aria-selected="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16h8"/><path d="M7 11h12"/><path d="M7 6h5"/></svg>
+        <span class="tab-label">Hotspots</span>
+        <span class="kbd">2</span>
+      </button>
+      <button class="view-tab" data-view="sandwich" role="tab" aria-selected="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg>
+        <span class="tab-label">Sandwich</span>
+        <span class="kbd">3</span>
+      </button>
+      <button class="view-tab" data-view="tree" role="tab" aria-selected="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h6"/><path d="M6 6v12h4"/><path d="M6 12h4"/><rect x="10" y="10" width="11" height="4" rx="1"/><rect x="10" y="16" width="11" height="4" rx="1"/></svg>
+        <span class="tab-label">Call Tree</span>
+        <span class="kbd">4</span>
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btn-toggle-kpi" title="Toggle summary cards">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Summary</span>
+      </button>
+      <button class="icon-btn" id="btn-meta" title="Show run environment & command">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <span>Info</span>
+      </button>
+      <button class="icon-btn" id="btn-export-png" title="Export current flamegraph as PNG">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>PNG</span>
+      </button>
+      <button class="icon-btn" id="btn-export-folded" title="Download folded stack traces">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>.folded</span>
+      </button>
+      <button class="icon-btn sq" id="btn-shortcuts" title="Keyboard shortcuts (?)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
+      <button class="icon-btn sq" id="btn-theme" title="Toggle Light / Dark theme (t)">
+        <svg id="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg id="theme-icon-moon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Metadata Bar -->
+  <section class="meta-drawer" id="meta-drawer">
+    <div class="meta-grid" id="meta-grid"></div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Executive KPI Summary Strip -->
+    <section class="kpi-strip" id="kpi-strip"></section>
+
+    <!-- VIEW 1: FLAME GRAPH -->
+    <section class="view-panel active" id="view-flame">
+      <div class="fg-toolbar">
+        <div class="fg-toolbar-group">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="fg-search" placeholder="Search functions / files… (/)" autocomplete="off" spellcheck="false" />
+            <button class="search-opt-btn" id="btn-search-regex" title="Use Regular Expression">.*</button>
+            <button class="search-opt-btn active" id="btn-search-ic" title="Ignore Case">Aa</button>
+            <button class="search-opt-btn" id="btn-search-clear" title="Clear Search" style="display:none;">✕</button>
+          </div>
+          <span class="match-pill mono" id="match-pill"></span>
+          <select class="styled-select" id="root-filter" style="display:none;" title="Filter by Thread / Process"></select>
+        </div>
+
+        <div class="fg-toolbar-group">
+          <div class="seg-mini" title="Frame layout & ordering">
+            <button id="sort-classic" class="active">Classic</button>
+            <button id="sort-left-heavy">Left-Heavy</button>
+            <button id="sort-original">Original</button>
+          </div>
+
+          <div class="seg-mini" title="Graph orientation (i)">
+            <button id="orient-flame">Flame</button>
+            <button id="orient-icicle">Icicle</button>
+          </div>
+
+          <select class="styled-select" id="color-mode" title="Color scheme">
+            <option value="semantic">Color: Semantic</option>
+            <option value="flame">Color: Classic Flame</option>
+            <option value="selfheat">Color: Self-Time Heat</option>
+            <option value="file">Color: By File</option>
+          </select>
+
+          <button class="icon-btn" id="btn-reset-zoom" title="Reset Zoom (r / Esc)" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Reset Zoom</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="fg-card" id="fg-card">
+        <div class="fg-subbar">
+          <div class="breadcrumbs" id="fg-breadcrumbs"></div>
+          <span class="mono" id="fg-zoom-badge" style="font-size:11px; color:var(--text-muted); flex-shrink:0;"></span>
+        </div>
+        <div class="minimap-wrap" id="minimap-wrap" title="Overview minimap — click to reset zoom">
+          <canvas id="minimap-canvas"></canvas>
+        </div>
+        <div class="fg-canvas-viewport" id="fg-viewport">
+          <canvas id="fg-canvas"></canvas>
+        </div>
+        <div class="fg-statusbar">
+          <div class="fg-status-left mono" id="fg-status-text">Hover over a frame to inspect · Click to zoom · Right-click for callers &amp; callees</div>
+          <div class="fg-status-right">
+            <span><kbd>/</kbd> Search</span>
+            <span><kbd>i</kbd> Flip</span>
+            <span><kbd>Esc</kbd> Reset</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: TOP HOTSPOTS -->
+    <section class="view-panel" id="view-hotspots">
+      <div class="panel-card">
+        <div class="panel-toolbar">
+          <div class="filter-pills" id="hotspots-cat-filters"></div>
+          <div class="search-box" style="min-width:220px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="hotspots-search" placeholder="Filter functions…" autocomplete="off" />
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table" id="hotspots-table">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="func">Function</th>
+                <th>Location</th>
+                <th>Category</th>
+                <th class="sortable num" data-sort="self">Self ▼</th>
+                <th class="sortable num" data-sort="total">Total</th>
+                <th class="sortable num" data-sort="calls">Occurrences</th>
+                <th class="num">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="hotspots-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: SANDWICH VIEW -->
+    <section class="view-panel" id="view-sandwich">
+      <div class="panel-card">
+        <div class="panel-toolbar">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; width:100%;">
+            <span style="font-weight:600; color:var(--text-secondary);">Focus Function:</span>
+            <select class="styled-select mono" id="sandwich-select" style="flex:1; max-width:560px;"></select>
+            <button class="icon-btn" id="btn-sandwich-to-flame">Locate in Flame Graph</button>
+          </div>
+        </div>
+        <div class="sandwich-hero" id="sandwich-hero"></div>
+        <div class="sandwich-grid">
+          <div class="sandwich-pane">
+            <div class="sandwich-pane-head">
+              <span>Callers (Upstream)</span>
+              <span id="sandwich-callers-count" class="mono"></span>
+            </div>
+            <div class="data-table-wrap" style="max-height:480px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Caller Function</th>
+                    <th class="num">Contribution</th>
+                  </tr>
+                </thead>
+                <tbody id="sandwich-callers-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="sandwich-pane">
+            <div class="sandwich-pane-head">
+              <span>Callees (Downstream)</span>
+              <span id="sandwich-callees-count" class="mono"></span>
+            </div>
+            <div class="data-table-wrap" style="max-height:480px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Callee Function</th>
+                    <th class="num">Share</th>
+                  </tr>
+                </thead>
+                <tbody id="sandwich-callees-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: CALL TREE -->
+    <section class="view-panel" id="view-tree">
+      <div class="panel-card">
+        <div class="panel-toolbar">
+          <div class="fg-toolbar-group">
+            <button class="icon-btn" id="btn-tree-hotpath">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>Expand Hot Path</span>
+            </button>
+            <button class="icon-btn" id="btn-tree-expand3">Expand Top 3</button>
+            <button class="icon-btn" id="btn-tree-collapse">Collapse All</button>
+          </div>
+          <div class="search-box" style="min-width:220px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="tree-search" placeholder="Filter call tree…" autocomplete="off" />
+          </div>
+        </div>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Call Hierarchy</th>
+                <th class="num">Total</th>
+                <th class="num">Self</th>
+                <th class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tree-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Floating Tooltip -->
+<div class="tooltip" id="fg-tooltip"></div>
+
+<!-- Frame Inspector Drawer -->
+<div class="inspector-backdrop" id="inspector-backdrop"></div>
+<aside class="inspector-drawer" id="inspector-drawer" aria-label="Frame Inspector">
+  <div class="inspector-head">
+    <span style="font-weight:700; font-size:13.5px;">Frame Inspector</span>
+    <button class="icon-btn sq" id="btn-close-inspector" title="Close (Esc)">✕</button>
+  </div>
+  <div class="inspector-body" id="inspector-body"></div>
+</aside>
+
+<!-- Shortcuts Modal -->
+<div class="modal-overlay" id="shortcuts-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span>Keyboard Shortcuts</span>
+      <button class="icon-btn sq" id="btn-close-shortcuts">✕</button>
+    </div>
+    <div class="shortcut-list">
+      <div class="shortcut-item"><span>Switch views (Flame / Hotspots / Sandwich / Tree)</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></span></div>
+      <div class="shortcut-item"><span>Focus search bar</span><span><kbd>/</kbd> or <kbd>⌘/Ctrl</kbd>+<kbd>F</kbd></span></div>
+      <div class="shortcut-item"><span>Toggle Flame / Icicle orientation</span><span><kbd>i</kbd></span></div>
+      <div class="shortcut-item"><span>Toggle Light / Dark theme</span><span><kbd>t</kbd></span></div>
+      <div class="shortcut-item"><span>Reset zoom / Close drawer</span><span><kbd>Esc</kbd> or <kbd>r</kbd></span></div>
+      <div class="shortcut-item"><span>Inspect frame callers &amp; callees</span><span><kbd>Right-Click</kbd></span></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="telex-profile-data" type="application/json">__TELEX_DATA_JSON__</script>
+<script>
+(function () {
+  "use strict";
+
+  // -------------------------------------------------------------------------
+  // 1. Parse embedded TeleX Profile Payload
+  // -------------------------------------------------------------------------
+  const RAW_DATA = JSON.parse(document.getElementById("telex-profile-data").textContent);
+  const META = RAW_DATA.meta || {};
+  const FRAMES = RAW_DATA.frames || [];
+  const TREE_RAW = RAW_DATA.tree || null;
+  const COUNT_NAME = META.countname || "samples";
+  const INTERVAL_US = META.interval_us || null;
+
+  const CAT_META = {
+    user:        { label: "User Code",       color: "#d97706", bgDark: [28, 52, 34],  bgLight: [32, 76, 78] },
+    third_party: { label: "3rd Party",       color: "#059669", bgDark: [154, 38, 30], bgLight: [152, 42, 81] },
+    stdlib:      { label: "Stdlib",          color: "#2563eb", bgDark: [212, 44, 34], bgLight: [210, 52, 83] },
+    frozen:      { label: "Frozen / Import", color: "#64748b", bgDark: [40, 18, 32],  bgLight: [42, 22, 84] },
+    telex:       { label: "TeleX",           color: "#e11d48", bgDark: [350, 44, 34], bgLight: [352, 52, 85] },
+    thread:      { label: "Thread",          color: "#0d9488", bgDark: [182, 34, 30], bgLight: [184, 34, 82] },
+    process:     { label: "Process",         color: "#4f46e5", bgDark: [232, 34, 34], bgLight: [232, 38, 85] },
+    runtime:     { label: "Runtime",         color: "#6b7280", bgDark: [216, 16, 30], bgLight: [216, 16, 86] },
+  };
+
+  function getCat(cat) {
+    return CAT_META[cat] || CAT_META.runtime;
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Build In-Memory Node Graph & Aggregated Analytics
+  // -------------------------------------------------------------------------
+  let nextNodeId = 0;
+  const ALL_NODES_BY_ID = new Map();
+  function hydrate(rawRoot) {
+    if (!rawRoot) return null;
+    // Iterative hydration so very deep stacks never overflow JS call stack
+    const rootNode = {
+      id: nextNodeId++,
+      fid: rawRoot[0],
+      total: rawRoot[1],
+      self: rawRoot[2],
+      depth: 0,
+      parent: null,
+      children: [],
+      x0: 0,
+      x1: 1,
+    };
+    ALL_NODES_BY_ID.set(rootNode.id, rootNode);
+    const stack = [[rootNode, rawRoot[3] || []]];
+    while (stack.length) {
+      const [parent, rawKids] = stack.pop();
+      for (let i = 0; i < rawKids.length; i++) {
+        const rk = rawKids[i];
+        const child = {
+          id: nextNodeId++,
+          fid: rk[0],
+          total: rk[1],
+          self: rk[2],
+          depth: parent.depth + 1,
+          parent: parent,
+          children: [],
+          x0: 0,
+          x1: 1,
+        };
+        ALL_NODES_BY_ID.set(child.id, child);
+        parent.children.push(child);
+        if (rk[3] && rk[3].length) {
+          stack.push([child, rk[3]]);
+        }
+      }
+    }
+    return rootNode;
+  }
+
+  const FULL_ROOT = hydrate(TREE_RAW);
+  const TOTAL_SAMPLES = FULL_ROOT ? FULL_ROOT.total : 0;
+
+  // Map frameId -> aggregated stats (total excluding recursive double-count, self, occurrences, nodes)
+  const FN_STATS = new Map();
+  const CAT_SELF_SAMPLES = {};
+
+  function computeAnalytics(root) {
+    FN_STATS.clear();
+    Object.keys(CAT_META).forEach(k => { CAT_SELF_SAMPLES[k] = 0; });
+    if (!root) return;
+
+    // Iterative DFS with enter/exit markers to avoid call-stack overflow on deep profiles
+    const activeAncestors = new Set();
+    const stack = [[root, false]];
+    while (stack.length) {
+      const entry = stack.pop();
+      const node = entry[0];
+      const isExit = entry[1];
+      const fid = node.fid;
+
+      if (isExit) {
+        activeAncestors.delete(fid);
+        continue;
+      }
+
+      const frame = FRAMES[fid];
+      const alreadyInStack = activeAncestors.has(fid);
+
+      if (node.depth > 0) {
+        let st = FN_STATS.get(fid);
+        if (!st) {
+          st = {
+            fid,
+            frame,
+            total: 0,
+            self: 0,
+            calls: 0,
+            nodes: [],
+          };
+          FN_STATS.set(fid, st);
+        }
+        if (!alreadyInStack) {
+          st.total += node.total;
+        }
+        st.self += node.self;
+        st.calls += 1;
+        st.nodes.push(node);
+
+        if (node.self > 0) {
+          const cat = frame ? frame.cat : "runtime";
+          CAT_SELF_SAMPLES[cat] = (CAT_SELF_SAMPLES[cat] || 0) + node.self;
+        }
+      }
+
+      if (!alreadyInStack) {
+        activeAncestors.add(fid);
+        stack.push([node, true]);
+      }
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push([node.children[i], false]);
+      }
+    }
+  }
+  computeAnalytics(FULL_ROOT);
+
+  const ALL_FN_LIST = Array.from(FN_STATS.values());
+  const TOP_SELF = [...ALL_FN_LIST].sort((a, b) => b.self - a.self || b.total - a.total);
+  const TOP_TOTAL = [...ALL_FN_LIST]
+    .filter(s => s.frame && s.frame.cat !== "thread" && s.frame.cat !== "process" && s.frame.cat !== "telex" && s.frame.func !== "<module>")
+    .sort((a, b) => b.total - a.total || b.self - a.self);
+  const FALLBACK_TOP_TOTAL = [...ALL_FN_LIST].sort((a, b) => b.total - a.total);
+
+  // -------------------------------------------------------------------------
+  // 3. State
+  // -------------------------------------------------------------------------
+  const state = {
+    theme: "light",
+    view: "flame",
+    inverted: Boolean(META.inverted),
+    sortMode: "classic",    // "classic" | "left-heavy" | "original"
+    colorMode: "semantic",  // "semantic" | "flame" | "selfheat" | "file"
+    rootFilterNode: FULL_ROOT, // allows isolating a single thread/process
+    zoomNode: FULL_ROOT,
+    hoveredNode: null,
+    inspectedNode: null,
+    searchQuery: "",
+    searchRegex: false,
+    searchIgnoreCase: true,
+    matchedNodeIds: new Set(),
+    matchedPct: 0,
+    matchedCount: 0,
+    // Hotspots table state
+    hotspotsSort: "self",
+    hotspotsDir: -1,
+    hotspotsCat: "all",
+    hotspotsSearch: "",
+    // Sandwich state
+    sandwichFid: TOP_SELF.length ? TOP_SELF[0].fid : null,
+    // Call tree state
+    treeExpanded: new Set(),
+    treeSearch: "",
+    // Animation state for smooth zoom
+    viewX0: 0,
+    viewX1: 1,
+    targetX0: 0,
+    targetX1: 1,
+    animId: null,
+    // Flat visible layout boxes for hit-testing
+    flatNodes: [],
+    maxVisibleDepth: 0,
+  };
+
+  // Restore saved theme if user toggled before
+  try {
+    const savedTheme = localStorage.getItem("telex-flame-theme-v2");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      state.theme = savedTheme;
+    }
+  } catch (_) {}
+
+  function applyTheme(theme) {
+    state.theme = theme;
+    document.documentElement.setAttribute("data-theme", theme);
+    document.getElementById("theme-icon-sun").style.display = theme === "dark" ? "" : "none";
+    document.getElementById("theme-icon-moon").style.display = theme === "light" ? "" : "none";
+    try { localStorage.setItem("telex-flame-theme-v2", theme); } catch (_) {}
+    renderFlameCanvas();
+    renderMinimap();
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. Formatting Helpers
+  // -------------------------------------------------------------------------
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function fmtNum(n) {
+    return Number(n || 0).toLocaleString("en-US");
+  }
+
+  function fmtPct(part, whole) {
+    if (!whole) return "0.00%";
+    const p = (part / whole) * 100;
+    if (p >= 99.95) return "100%";
+    if (p < 0.01 && p > 0) return "<0.01%";
+    return p.toFixed(2) + "%";
+  }
+
+  function fmtEstTime(samples) {
+    if (!INTERVAL_US || !samples) return "";
+    const totalUs = samples * INTERVAL_US;
+    if (totalUs >= 60_000_000) return `~${(totalUs / 60_000_000).toFixed(2)}m`;
+    if (totalUs >= 1_000_000) return `~${(totalUs / 1_000_000).toFixed(2)}s`;
+    if (totalUs >= 1_000) return `~${(totalUs / 1_000).toFixed(1)}ms`;
+    return `~${totalUs.toFixed(0)}μs`;
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove("show"), 2000);
+  }
+
+  // -------------------------------------------------------------------------
+  // 5. Color Engine (with W3C Relative Luminance Contrast)
+  // -------------------------------------------------------------------------
+  function hslToLuminance(h, s, l) {
+    const sN = s / 100;
+    const lN = l / 100;
+    const c = (1 - Math.abs(2 * lN - 1)) * sN;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = lN - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60)       { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else              { r = c; g = 0; b = x; }
+    const lin = (v) => {
+      const ch = v + m;
+      return ch <= 0.03928 ? ch / 12.92 : Math.pow((ch + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+
+  function getFrameHsl(node) {
+    const f = FRAMES[node.fid];
+    const isLight = state.theme === "light";
+    if (!f || node.depth === 0) {
+      return isLight ? [215, 22, 86] : [220, 24, 22];
+    }
+
+    const mode = state.colorMode;
+    const hVal = hashString(f.file || f.raw);
+    const fnHash = hashString(f.func || f.raw);
+
+    if (mode === "flame") {
+      // Calm classic Brendan Gregg warm flame spectrum
+      const hue = 12 + (fnHash % 34);
+      const sat = isLight ? 72 + (hVal % 14) : 56 + (hVal % 14);
+      const lum = isLight ? 68 + (fnHash % 14) : 34 + (fnHash % 12);
+      return [hue, sat, lum];
+    }
+
+    if (mode === "selfheat") {
+      const rootTot = state.rootFilterNode ? state.rootFilterNode.total : TOTAL_SAMPLES;
+      const selfRatio = rootTot > 0 ? Math.min(1, (node.self / rootTot) * 6) : 0;
+      if (selfRatio < 0.015) {
+        return isLight ? [218, 22, 87] : [222, 22, 23];
+      }
+      // Interpolate amber (42) -> fiery red (4)
+      const hue = Math.round(42 - selfRatio * 38);
+      const sat = Math.round(72 + selfRatio * 22);
+      const lum = isLight ? Math.round(72 - selfRatio * 22) : Math.round(36 + selfRatio * 12);
+      return [hue, sat, lum];
+    }
+
+    if (mode === "file") {
+      const hue = hVal % 360;
+      const sat = isLight ? 58 + (fnHash % 18) : 52 + (fnHash % 18);
+      const lum = isLight ? 74 + (fnHash % 10) : 34 + (fnHash % 12);
+      return [hue, sat, lum];
+    }
+
+    // Default: "semantic" (grouped by layer with subtle hash variation)
+    const catInfo = getCat(f.cat);
+    const base = isLight ? catInfo.bgLight : catInfo.bgDark;
+    const hueShift = ((hVal % 19) - 9);
+    const satShift = ((fnHash % 11) - 5);
+    const lumShift = ((fnHash % 9) - 4);
+    const hue = (base[0] + hueShift + 360) % 360;
+    const sat = Math.max(18, Math.min(88, base[1] + satShift));
+    const lum = Math.max(22, Math.min(88, base[2] + lumShift));
+    return [hue, sat, lum];
+  }
+
+  function getFrameFill(node) {
+    const [h, s, l] = getFrameHsl(node);
+    return `hsl(${h}, ${s}%, ${l}%)`;
+  }
+
+  function getFrameTextColor(node) {
+    const [h, s, l] = getFrameHsl(node);
+    return hslToLuminance(h, s, l) > 0.34 ? "#090d16" : "#f8fafc";
+  }
+
+  // -------------------------------------------------------------------------
+  // 6. Populate Header Metadata & KPI Summary Cards
+  // -------------------------------------------------------------------------
+  function initHeaderAndMeta() {
+    if (META.time_mode) {
+      const pill = document.getElementById("time-mode-pill");
+      pill.textContent = META.time_mode.toUpperCase() + " TIME";
+      pill.style.display = "inline-flex";
+    }
+    if (META.telex_version) {
+      const vp = document.getElementById("version-pill");
+      vp.textContent = "TeleX " + META.telex_version;
+      vp.style.display = "inline-flex";
+    }
+
+    const metaItems = [
+      ["Command", META.command || "—"],
+      ["Working Directory", META.work_dir || "—"],
+      ["Environment / Site", META.package_path || "—"],
+      ["Sampling", INTERVAL_US ? `${fmtNum(INTERVAL_US)} μs (${(INTERVAL_US / 1000).toFixed(2)} ms) · ${META.time_mode || "cpu"}` : `${COUNT_NAME}`],
+      ["Generated", META.generated_at || "—"],
+      ["Default Orientation", META.inverted ? "Inverted (Icicle)" : "Standard (Flame)"],
+    ];
+    document.getElementById("meta-grid").innerHTML = metaItems
+      .map(([k, v]) => `<div class="meta-item"><span class="meta-label">${escHtml(k)}</span><span class="meta-val mono">${escHtml(v)}</span></div>`)
+      .join("");
+  }
+
+  function renderKpiCards() {
+    const strip = document.getElementById("kpi-strip");
+    if (!FULL_ROOT || TOTAL_SAMPLES === 0) {
+      strip.innerHTML = "";
+      return;
+    }
+
+    const topSelf = TOP_SELF[0] || null;
+    const topInc = TOP_TOTAL[0] || FALLBACK_TOP_TOTAL[0] || null;
+    const topRoots = FULL_ROOT.children.length;
+    const est = fmtEstTime(TOTAL_SAMPLES);
+
+    // Category stacked bar
+    const catEntries = Object.entries(CAT_SELF_SAMPLES)
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1]);
+    const catBarsHtml = catEntries
+      .map(([cat, v]) => {
+        const pct = (v / TOTAL_SAMPLES) * 100;
+        const c = getCat(cat).color;
+        return `<div class="kpi-bar-fill" style="width:${pct.toFixed(2)}%; background:${c}; border-radius:0;" title="${escHtml(getCat(cat).label)}: ${pct.toFixed(1)}%"></div>`;
+      })
+      .join("");
+    const catLegendHtml = catEntries
+      .slice(0, 4)
+      .map(([cat, v]) => {
+        const rawPct = (v / TOTAL_SAMPLES) * 100;
+        const pct = rawPct < 1 ? "<1" : rawPct.toFixed(0);
+        const info = getCat(cat);
+        return `<span class="cat-legend-item"><span class="cat-dot" style="background:${info.color}"></span>${escHtml(info.label)} ${pct}%</span>`;
+      })
+      .join("");
+
+    strip.innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Total Profiled</span>
+          <span class="kpi-tag cool mono">${topRoots} ${topRoots === 1 ? "stream" : "streams"}</span>
+        </div>
+        <div class="kpi-value mono">
+          <span>${fmtNum(TOTAL_SAMPLES)}</span>
+          <span style="font-size:12px; font-weight:500; color:var(--text-secondary);">${escHtml(COUNT_NAME)} ${est ? `(${est})` : ""}</span>
+        </div>
+        <div class="kpi-bar">${catBarsHtml}</div>
+        <div class="cat-legend">${catLegendHtml}</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Call Stack Shape</span>
+          <span class="kpi-tag cool mono">Depth ${META.max_depth || 0}</span>
+        </div>
+        <div class="kpi-value mono">
+          <span>${fmtNum(ALL_FN_LIST.length)}</span>
+          <span style="font-size:12px; font-weight:500; color:var(--text-secondary);">unique functions</span>
+        </div>
+        <div class="kpi-sub">Max depth ${META.max_depth || 0} frames · ${fmtNum(META.unique_stacks || 0)} unique stacks</div>
+      </div>
+
+      <div class="kpi-card clickable" id="kpi-top-self" title="Click to focus #1 self-time hotspot">
+        <div class="kpi-head">
+          <span class="kpi-label">Top Self-Time Hotspot</span>
+          <span class="kpi-tag hot mono">${topSelf ? fmtPct(topSelf.self, TOTAL_SAMPLES) : "—"}</span>
+        </div>
+        <div class="kpi-value-fn mono">${topSelf ? escHtml(topSelf.frame.func) : "—"}</div>
+        <div class="kpi-sub mono">${topSelf ? escHtml(topSelf.frame.loc || topSelf.frame.raw) : ""}</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${topSelf ? Math.min(100, (topSelf.self / TOTAL_SAMPLES) * 100).toFixed(1) : 0}%; background:var(--flame);"></div></div>
+      </div>
+
+      <div class="kpi-card clickable" id="kpi-top-inc" title="Click to focus heaviest inclusive frame">
+        <div class="kpi-head">
+          <span class="kpi-label">Heaviest Call Path</span>
+          <span class="kpi-tag cool mono">${topInc ? fmtPct(topInc.total, TOTAL_SAMPLES) : "—"}</span>
+        </div>
+        <div class="kpi-value-fn mono">${topInc ? escHtml(topInc.frame.func) : "—"}</div>
+        <div class="kpi-sub mono">${topInc ? escHtml(topInc.frame.loc || topInc.frame.raw) : ""}</div>
+        <div class="kpi-bar"><div class="kpi-bar-fill" style="width:${topInc ? Math.min(100, (topInc.total / TOTAL_SAMPLES) * 100).toFixed(1) : 0}%; background:var(--accent);"></div></div>
+      </div>
+    `;
+
+    const selfCard = document.getElementById("kpi-top-self");
+    if (selfCard && topSelf) {
+      selfCard.addEventListener("click", () => focusFunctionInFlame(topSelf.fid));
+    }
+    const incCard = document.getElementById("kpi-top-inc");
+    if (incCard && topInc) {
+      incCard.addEventListener("click", () => focusFunctionInFlame(topInc.fid));
+    }
+  }
+
+  function initRootFilter() {
+    const sel = document.getElementById("root-filter");
+    if (!FULL_ROOT || FULL_ROOT.children.length <= 1) {
+      sel.style.display = "none";
+      return;
+    }
+    sel.style.display = "";
+    const opts = [`<option value="__all__">All Threads / Processes (${FULL_ROOT.children.length})</option>`];
+    const sorted = [...FULL_ROOT.children].sort((a, b) => b.total - a.total);
+    sorted.forEach(ch => {
+      const f = FRAMES[ch.fid];
+      opts.push(`<option value="${ch.id}">${escHtml(f ? f.func : "root")} (${fmtPct(ch.total, TOTAL_SAMPLES)})</option>`);
+    });
+    sel.innerHTML = opts.join("");
+    sel.addEventListener("change", () => {
+      if (sel.value === "__all__") {
+        state.rootFilterNode = FULL_ROOT;
+      } else {
+        const id = Number(sel.value);
+        state.rootFilterNode = FULL_ROOT.children.find(c => c.id === id) || FULL_ROOT;
+      }
+      state.zoomNode = state.rootFilterNode;
+      rebuildLayout(true);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 7. Layout Engine & Smooth Zoom
+  // -------------------------------------------------------------------------
+  function rebuildLayout(resetView) {
+    // Cancel any in-flight zoom animation so it cannot overwrite the new layout
+    if (state.animId) {
+      cancelAnimationFrame(state.animId);
+      state.animId = null;
+    }
+
+    const activeRoot = state.rootFilterNode;
+    state.flatNodes = [];
+    state.maxVisibleDepth = 0;
+
+    if (!activeRoot || activeRoot.total <= 0) {
+      renderEmptyState();
+      return;
+    }
+
+    const baseDepth = activeRoot.depth;
+
+    // Iterative layout so very deep stacks never overflow JS call stack
+    const layoutStack = [[activeRoot, 0, 1]];
+    while (layoutStack.length) {
+      const [node, x0, x1] = layoutStack.pop();
+      node.x0 = x0;
+      node.x1 = x1;
+      const relDepth = node.depth - baseDepth;
+      if (relDepth > state.maxVisibleDepth) state.maxVisibleDepth = relDepth;
+      state.flatNodes.push(node);
+
+      if (!node.children.length || node.total <= 0) continue;
+      let kids;
+      if (state.sortMode === "left-heavy") {
+        kids = [...node.children].sort(
+          (a, b) =>
+            b.total - a.total ||
+            FRAMES[a.fid].func.localeCompare(FRAMES[b.fid].func) ||
+            FRAMES[a.fid].raw.localeCompare(FRAMES[b.fid].raw)
+        );
+      } else if (state.sortMode === "classic") {
+        kids = [...node.children].sort(
+          (a, b) =>
+            FRAMES[a.fid].func.localeCompare(FRAMES[b.fid].func) ||
+            FRAMES[a.fid].raw.localeCompare(FRAMES[b.fid].raw) ||
+            b.total - a.total
+        );
+      } else {
+        kids = node.children;
+      }
+
+      const span = x1 - x0;
+      let childrenTotal = 0;
+      for (let i = 0; i < kids.length; i++) childrenTotal += kids[i].total;
+      const childrenSpan = (childrenTotal / node.total) * span;
+      // Classic aligns children to the right edge (TeleX original style); Left-Heavy & Original start at x0
+      let cur = state.sortMode === "classic" ? (x1 - childrenSpan) : x0;
+      const childBoxes = [];
+      for (let i = 0; i < kids.length; i++) {
+        const ch = kids[i];
+        const w = (ch.total / node.total) * span;
+        childBoxes.push([ch, cur, cur + w]);
+        cur += w;
+      }
+      for (let i = childBoxes.length - 1; i >= 0; i--) {
+        layoutStack.push(childBoxes[i]);
+      }
+    }
+
+    if (resetView) {
+      state.zoomNode = activeRoot;
+      state.viewX0 = 0;
+      state.viewX1 = 1;
+      state.targetX0 = 0;
+      state.targetX1 = 1;
+    } else if (state.zoomNode) {
+      state.targetX0 = state.zoomNode.x0;
+      state.targetX1 = state.zoomNode.x1;
+      state.viewX0 = state.targetX0;
+      state.viewX1 = state.targetX1;
+    }
+
+    runSearch(false);
+    updateBreadcrumbs();
+    renderFlameCanvas();
+    renderMinimap();
+  }
+
+  function animateZoomTo(node) {
+    if (!node) return;
+    state.zoomNode = node;
+    state.targetX0 = node.x0;
+    state.targetX1 = node.x1;
+    updateBreadcrumbs();
+
+    const startX0 = state.viewX0;
+    const startX1 = state.viewX1;
+    const startTime = performance.now();
+    const duration = 180;
+
+    if (state.animId) cancelAnimationFrame(state.animId);
+
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      state.viewX0 = startX0 + (state.targetX0 - startX0) * ease;
+      state.viewX1 = startX1 + (state.targetX1 - startX1) * ease;
+      renderFlameCanvas();
+      renderMinimap();
+      if (t < 1) {
+        state.animId = requestAnimationFrame(step);
+      } else {
+        state.animId = null;
+      }
+    }
+    state.animId = requestAnimationFrame(step);
+  }
+
+  function resetZoom() {
+    if (!state.rootFilterNode) return;
+    animateZoomTo(state.rootFilterNode);
+  }
+
+  function updateBreadcrumbs() {
+    const el = document.getElementById("fg-breadcrumbs");
+    const resetBtn = document.getElementById("btn-reset-zoom");
+    const zoomBadge = document.getElementById("fg-zoom-badge");
+
+    if (!state.rootFilterNode || !state.zoomNode) {
+      el.innerHTML = "";
+      return;
+    }
+
+    const chain = [];
+    let cur = state.zoomNode;
+    while (cur) {
+      chain.push(cur);
+      if (cur === state.rootFilterNode) break;
+      cur = cur.parent;
+    }
+    chain.reverse();
+
+    const isZoomed = state.zoomNode !== state.rootFilterNode;
+    resetBtn.style.display = isZoomed ? "inline-flex" : "none";
+
+    const rootTot = state.rootFilterNode.total;
+    zoomBadge.textContent = isZoomed
+      ? `Zoomed: ${fmtPct(state.zoomNode.total, rootTot)} (${fmtNum(state.zoomNode.total)} ${COUNT_NAME})`
+      : `100% (${fmtNum(rootTot)} ${COUNT_NAME})`;
+
+    el.innerHTML = chain
+      .map((n, idx) => {
+        const f = FRAMES[n.fid];
+        const label = n === state.rootFilterNode ? (n.depth === 0 ? "All" : f.func) : f.func;
+        const pct = fmtPct(n.total, rootTot);
+        const cls = idx === chain.length - 1 ? "crumb current mono" : "crumb mono";
+        const sep = idx > 0 ? '<span class="crumb-sep">›</span>' : "";
+        return `${sep}<button class="${cls}" data-node-id="${n.id}" title="${escHtml(f.raw)} (${pct})">${escHtml(label)} <span style="opacity:.65">${pct}</span></button>`;
+      })
+      .join("");
+
+    el.querySelectorAll(".crumb").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const nid = Number(btn.dataset.nodeId);
+        const target = state.flatNodes.find(x => x.id === nid);
+        if (target) animateZoomTo(target);
+      });
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 8. Canvas Flamegraph Renderer (HiDPI, Crisp, Fast)
+  // -------------------------------------------------------------------------
+  const FRAME_H = Math.max(16, Math.min(32, Number(META.height) || 20));
+  const FRAME_GAP = 1;
+  const MIN_FRAME_PX = Math.max(0.75, Number(META.minwidth) || 0.75);
+  const PAD_X = 10;
+  const PAD_Y = 12;
+
+  function scrollToRootAnchor() {
+    const vp = document.getElementById("fg-viewport");
+    if (!vp) return;
+    vp.scrollTop = state.inverted ? 0 : vp.scrollHeight;
+  }
+
+  function isAncestorOf(maybeAnc, node) {
+    let cur = node ? node.parent : null;
+    while (cur) {
+      if (cur === maybeAnc) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  function renderEmptyState() {
+    const vp = document.getElementById("fg-viewport");
+    vp.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+        </div>
+        <div style="font-size:15px; font-weight:650; color:var(--text-primary);">No profiling samples recorded</div>
+        <div style="max-width:420px; font-size:12.5px;">Try running with a smaller sampling interval (e.g. <code class="mono">--interval 1000</code>) or profiling a longer workload.</div>
+      </div>
+    `;
+  }
+
+  function getRowY(relDepth, totalRows) {
+    if (state.inverted) {
+      return PAD_Y + relDepth * (FRAME_H + FRAME_GAP);
+    }
+    return PAD_Y + (totalRows - 1 - relDepth) * (FRAME_H + FRAME_GAP);
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    if (rad <= 0.5) {
+      ctx.fillRect(x, y, w, h);
+      return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawFlameToCanvas(canvas, cssW, minH) {
+    if (!canvas || !state.rootFilterNode || !state.flatNodes.length) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const totalRows = state.maxVisibleDepth + 1;
+    const cssH = Math.max(minH, totalRows * (FRAME_H + FRAME_GAP) + PAD_Y * 2 + 12);
+
+    if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.width = cssW + "px";
+      canvas.style.height = cssH + "px";
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const drawW = cssW - PAD_X * 2;
+    const vx0 = state.viewX0;
+    const vx1 = state.viewX1;
+    const vSpan = Math.max(1e-9, vx1 - vx0);
+    const baseDepth = state.rootFilterNode.depth;
+    const hasSearch = state.searchQuery.length > 0;
+    const hoveredFid = state.hoveredNode ? state.hoveredNode.fid : -1;
+    const isLight = state.theme === "light";
+
+    ctx.textBaseline = "middle";
+
+    for (let i = 0; i < state.flatNodes.length; i++) {
+      const n = state.flatNodes[i];
+      // Horizontal culling
+      if (n.x1 <= vx0 || n.x0 >= vx1) continue;
+
+      const relDepth = n.depth - baseDepth;
+      const clampedX0 = Math.max(n.x0, vx0);
+      const clampedX1 = Math.min(n.x1, vx1);
+      const px = PAD_X + ((clampedX0 - vx0) / vSpan) * drawW;
+      const pw = ((clampedX1 - clampedX0) / vSpan) * drawW - FRAME_GAP;
+      if (pw < MIN_FRAME_PX) continue;
+
+      const py = getRowY(relDepth, totalRows);
+      const isAnc = isAncestorOf(n, state.zoomNode);
+      const isMatched = hasSearch && state.matchedNodeIds.has(n.id);
+      const isHovered = state.hoveredNode === n;
+      const isSameFunc = !isHovered && hoveredFid !== -1 && n.fid === hoveredFid;
+
+      // Determine fill & opacity
+      let alpha = 1;
+      if (isAnc) alpha = 0.42;
+      if (hasSearch && !isMatched) alpha = Math.min(alpha, 0.22);
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = isMatched
+        ? (isLight ? "#a21caf" : "#c026d3")
+        : getFrameFill(n);
+      drawRoundedRect(ctx, px, py, pw, FRAME_H, pw > 8 ? 2 : 0);
+
+      // Highlight same-function occurrences softly (guard against negative width)
+      if (isSameFunc && pw >= 2) {
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = isLight ? "#2563eb" : "#58a6ff";
+        ctx.lineWidth = 1.25;
+        ctx.strokeRect(px + 0.6, py + 0.6, pw - 1.2, FRAME_H - 1.2);
+      }
+
+      // Active hover glow outline (guard against negative width)
+      if (isHovered) {
+        ctx.globalAlpha = 1;
+        if (pw >= 2) {
+          ctx.strokeStyle = isLight ? "#0f172a" : "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(px + 0.8, py + 0.8, pw - 1.6, FRAME_H - 1.6);
+        } else {
+          ctx.fillStyle = isLight ? "#0f172a" : "#ffffff";
+          ctx.fillRect(px, py, Math.max(1, pw), FRAME_H);
+        }
+      }
+
+      // Frame label text
+      if (pw >= 26) {
+        ctx.globalAlpha = hasSearch && !isMatched ? 0.35 : (isAnc ? 0.75 : 0.96);
+        const f = FRAMES[n.fid];
+        const primary = n.depth === 0 ? `All (${fmtNum(n.total)} ${COUNT_NAME})` : f.func;
+        const secondary = n.depth === 0 ? "" : (f.short_loc ? `  ${f.short_loc}` : "");
+        const maxTextW = pw - 10;
+
+        ctx.font = "500 11.5px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = isMatched ? "#ffffff" : getFrameTextColor(n);
+
+        // Clip inside frame
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px + 4, py, maxTextW + 2, FRAME_H);
+        ctx.clip();
+
+        const primaryW = ctx.measureText(primary).width;
+        const textY = py + FRAME_H / 2 + 0.5;
+        if (primaryW <= maxTextW) {
+          ctx.fillText(primary, px + 5, textY);
+          if (secondary && primaryW + 32 < maxTextW) {
+            ctx.globalAlpha *= 0.65;
+            ctx.font = "400 10.5px 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.fillText(secondary, px + 5 + primaryW, textY);
+          }
+        } else {
+          // Fast proportional trim
+          const estChars = Math.max(1, Math.floor((maxTextW / primaryW) * primary.length) - 1);
+          let trimmed = primary.slice(0, estChars) + "…";
+          while (trimmed.length > 2 && ctx.measureText(trimmed).width > maxTextW) {
+            trimmed = trimmed.slice(0, -2) + "…";
+          }
+          ctx.fillText(trimmed, px + 5, textY);
+        }
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function renderFlameCanvas() {
+    const canvas = document.getElementById("fg-canvas");
+    const vp = document.getElementById("fg-viewport");
+    if (!canvas || !vp || state.view !== "flame" || vp.clientWidth === 0) return;
+    if (!state.rootFilterNode || !state.flatNodes.length) return;
+
+    const cssW = Math.max(320, vp.clientWidth);
+    const minH = Math.max(360, vp.clientHeight);
+    drawFlameToCanvas(canvas, cssW, minH);
+  }
+
+  function renderMinimap() {
+    const canvas = document.getElementById("minimap-canvas");
+    const wrap = document.getElementById("minimap-wrap");
+    if (!canvas || !wrap || state.view !== "flame" || wrap.clientWidth === 0) return;
+    if (!state.rootFilterNode || !state.flatNodes.length) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(200, wrap.clientWidth);
+    const h = wrap.clientHeight || 36;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const drawW = w - PAD_X * 2;
+    const totalRows = Math.max(1, state.maxVisibleDepth + 1);
+    const rowH = Math.max(1, (h - 6) / totalRows);
+    const baseDepth = state.rootFilterNode.depth;
+    const hasSearch = state.searchQuery.length > 0;
+
+    for (let i = 0; i < state.flatNodes.length; i++) {
+      const n = state.flatNodes[i];
+      const pw = (n.x1 - n.x0) * drawW;
+      if (pw < 1) continue;
+      const relDepth = n.depth - baseDepth;
+      const py = state.inverted ? 3 + relDepth * rowH : h - 3 - (relDepth + 1) * rowH;
+      const px = PAD_X + n.x0 * drawW;
+
+      const isMatched = hasSearch && state.matchedNodeIds.has(n.id);
+      ctx.globalAlpha = isMatched ? 1 : 0.72;
+      ctx.fillStyle = isMatched ? "#a21caf" : getFrameFill(n);
+      ctx.fillRect(px, py, Math.max(1, pw - 0.3), Math.max(1, rowH - 0.3));
+    }
+
+    // Dim outside current zoom window & highlight viewport
+    const zx0 = PAD_X + state.viewX0 * drawW;
+    const zx1 = PAD_X + state.viewX1 * drawW;
+    const isLight = state.theme === "light";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = isLight ? "rgba(15, 23, 42, 0.1)" : "rgba(0, 0, 0, 0.5)";
+    if (zx0 > PAD_X) ctx.fillRect(PAD_X, 0, zx0 - PAD_X, h);
+    if (zx1 < PAD_X + drawW) ctx.fillRect(zx1, 0, PAD_X + drawW - zx1, h);
+
+    ctx.strokeStyle = isLight ? "#2563eb" : "#58a6ff";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(zx0 + 0.5, 1, Math.max(4, zx1 - zx0 - 1), h - 2);
+    ctx.restore();
+  }
+
+  // Hit-testing on canvas (uses exact same width cull threshold as renderer)
+  function hitTest(clientX, clientY) {
+    const canvas = document.getElementById("fg-canvas");
+    if (!canvas || !state.rootFilterNode) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= PAD_X * 2) return null;
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+
+    const drawW = rect.width - PAD_X * 2;
+    const vSpan = Math.max(1e-9, state.viewX1 - state.viewX0);
+    const normX = state.viewX0 + ((mx - PAD_X) / drawW) * vSpan;
+    if (normX < state.viewX0 || normX > state.viewX1) return null;
+
+    const totalRows = state.maxVisibleDepth + 1;
+    const rowIdxFromTop = Math.floor((my - PAD_Y) / (FRAME_H + FRAME_GAP));
+    if (rowIdxFromTop < 0 || rowIdxFromTop >= totalRows) return null;
+
+    const relDepth = state.inverted ? rowIdxFromTop : (totalRows - 1 - rowIdxFromTop);
+    const targetDepth = state.rootFilterNode.depth + relDepth;
+
+    for (let i = 0; i < state.flatNodes.length; i++) {
+      const n = state.flatNodes[i];
+      if (n.depth !== targetDepth || normX < n.x0 || normX > n.x1) continue;
+      const clampedX0 = Math.max(n.x0, state.viewX0);
+      const clampedX1 = Math.min(n.x1, state.viewX1);
+      const pw = ((clampedX1 - clampedX0) / vSpan) * drawW - FRAME_GAP;
+      if (pw < MIN_FRAME_PX) continue;
+      return n;
+    }
+    return null;
+  }
+
+  // Tooltip rendering
+  function showTooltip(node, clientX, clientY) {
+    const tt = document.getElementById("fg-tooltip");
+    if (!node) {
+      tt.classList.remove("visible");
+      return;
+    }
+
+    const f = FRAMES[node.fid];
+    const cat = getCat(f.cat);
+    const rootTot = state.rootFilterNode ? state.rootFilterNode.total : TOTAL_SAMPLES;
+    const zoomTot = state.zoomNode ? state.zoomNode.total : rootTot;
+    const estTotal = fmtEstTime(node.total);
+    const estSelf = fmtEstTime(node.self);
+    const totPct = rootTot ? (node.total / rootTot) * 100 : 0;
+    const selfPct = rootTot ? (node.self / rootTot) * 100 : 0;
+
+    tt.innerHTML = `
+      <div class="tt-header">
+        <span class="tt-cat"><span class="cat-dot" style="background:${cat.color}"></span>${escHtml(cat.label)}</span>
+        <span class="tt-depth mono">Depth ${node.depth}</span>
+      </div>
+      <div class="tt-func mono">${escHtml(node.depth === 0 ? "All Samples (Root)" : f.func)}</div>
+      <div class="tt-file mono">${escHtml(f.loc || f.raw)}</div>
+      <div class="tt-metrics">
+        <div class="tt-metric">
+          <div class="tt-metric-lbl">Total (Inclusive)</div>
+          <div class="tt-metric-val mono">${fmtPct(node.total, rootTot)}</div>
+          <div class="tt-metric-sub mono">${fmtNum(node.total)} ${escHtml(COUNT_NAME)}${estTotal ? " · " + estTotal : ""}</div>
+          ${state.zoomNode && state.zoomNode !== state.rootFilterNode ? `<div class="tt-metric-sub mono" style="color:var(--accent);">${fmtPct(node.total, zoomTot)} of zoomed</div>` : ""}
+        </div>
+        <div class="tt-metric">
+          <div class="tt-metric-lbl">Self (Exclusive)</div>
+          <div class="tt-metric-val mono" style="${selfPct >= 5 ? "color:var(--flame);" : ""}">${fmtPct(node.self, rootTot)}</div>
+          <div class="tt-metric-sub mono">${fmtNum(node.self)} ${escHtml(COUNT_NAME)}${estSelf ? " · " + estSelf : ""}</div>
+        </div>
+      </div>
+      <div class="kpi-bar" style="margin-bottom:8px;">
+        <div class="kpi-bar-fill" style="width:${Math.min(100, totPct).toFixed(1)}%; background:var(--accent); position:relative;">
+          <div style="width:${totPct > 0 ? Math.min(100, (selfPct / totPct) * 100).toFixed(1) : 0}%; height:100%; background:var(--flame); border-radius:99px;"></div>
+        </div>
+      </div>
+      <div class="tt-hint">
+        <span>Click to zoom</span>
+        <span>Right-click to inspect</span>
+      </div>
+    `;
+
+    tt.classList.add("visible");
+    const pad = 14;
+    const tw = tt.offsetWidth || 340;
+    const th = tt.offsetHeight || 190;
+    let left = clientX + pad;
+    let top = clientY + pad;
+    if (left + tw > window.innerWidth - 10) left = Math.max(10, clientX - tw - pad);
+    if (top + th > window.innerHeight - 10) top = Math.max(10, clientY - th - pad);
+    tt.style.left = left + "px";
+    tt.style.top = top + "px";
+  }
+
+  // -------------------------------------------------------------------------
+  // 9. Search Engine
+  // -------------------------------------------------------------------------
+  function runSearch(updateUi = true) {
+    state.matchedNodeIds.clear();
+    state.matchedCount = 0;
+    state.matchedPct = 0;
+
+    const pill = document.getElementById("match-pill");
+    const clearBtn = document.getElementById("btn-search-clear");
+    const q = state.searchQuery.trim();
+    clearBtn.style.display = q ? "" : "none";
+
+    if (!q || !state.rootFilterNode) {
+      pill.classList.remove("visible");
+      if (updateUi) { renderFlameCanvas(); renderMinimap(); }
+      return;
+    }
+
+    let matcher = null;
+    try {
+      if (state.searchRegex) {
+        const re = new RegExp(q, state.searchIgnoreCase ? "i" : "");
+        matcher = (s) => re.test(s);
+      } else {
+        const needle = state.searchIgnoreCase ? q.toLowerCase() : q;
+        matcher = (s) => (state.searchIgnoreCase ? s.toLowerCase() : s).includes(needle);
+      }
+    } catch (_) {
+      pill.textContent = "Invalid Regex";
+      pill.classList.add("visible");
+      if (updateUi) { renderFlameCanvas(); renderMinimap(); }
+      return;
+    }
+
+    // Collect matched spans without vertical double-counting (same math as Brendan Gregg!)
+    const matchedSpans = [];
+    for (let i = 0; i < state.flatNodes.length; i++) {
+      const n = state.flatNodes[i];
+      if (n.depth === 0) continue;
+      const f = FRAMES[n.fid];
+      if (matcher(f.raw) || matcher(f.func)) {
+        state.matchedNodeIds.add(n.id);
+        state.matchedCount++;
+        matchedSpans.push([n.x0, n.x1]);
+      }
+    }
+
+    // Merge overlapping X intervals
+    matchedSpans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    let mergedSpan = 0;
+    let curStart = -1;
+    let curEnd = -1;
+    for (let i = 0; i < matchedSpans.length; i++) {
+      const [s, e] = matchedSpans[i];
+      if (s > curEnd) {
+        if (curEnd > curStart) mergedSpan += curEnd - curStart;
+        curStart = s;
+        curEnd = e;
+      } else if (e > curEnd) {
+        curEnd = e;
+      }
+    }
+    if (curEnd > curStart) mergedSpan += curEnd - curStart;
+
+    state.matchedPct = mergedSpan * 100;
+    pill.textContent = `Matched: ${state.matchedPct.toFixed(1)}% · ${state.matchedCount} ${state.matchedCount === 1 ? "frame" : "frames"}`;
+    pill.classList.add("visible");
+
+    if (updateUi) {
+      renderFlameCanvas();
+      renderMinimap();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 10. Frame Inspector Drawer
+  // -------------------------------------------------------------------------
+  function openInspector(node) {
+    if (!node) return;
+    state.inspectedNode = node;
+    const f = FRAMES[node.fid];
+    const cat = getCat(f.cat);
+    const rootTot = state.rootFilterNode ? state.rootFilterNode.total : TOTAL_SAMPLES;
+
+    // Ancestor chain capped at active root filter scope
+    const ancestors = [];
+    let cur = node.parent;
+    while (cur && cur.depth > 0) {
+      ancestors.push(cur);
+      if (cur === state.rootFilterNode) break;
+      cur = cur.parent;
+    }
+    ancestors.reverse();
+
+    // Direct children sorted by total
+    const children = [...node.children].sort((a, b) => b.total - a.total);
+    const canOpenSandwich = FN_STATS.has(node.fid);
+
+    const body = document.getElementById("inspector-body");
+    body.innerHTML = `
+      <div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+          <span class="tt-cat"><span class="cat-dot" style="background:${cat.color}"></span>${escHtml(cat.label)}</span>
+          <span class="mono" style="font-size:11px; color:var(--text-muted);">Depth ${node.depth}</span>
+        </div>
+        <div class="mono" style="font-size:14.5px; font-weight:700; word-break:break-word; margin-bottom:4px;">${escHtml(f.func)}</div>
+        <div class="mono" style="font-size:11.5px; color:var(--text-muted); word-break:break-all; margin-bottom:10px;">${escHtml(f.loc || f.raw)}</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button class="icon-btn" id="insp-zoom">Zoom to Frame</button>
+          ${canOpenSandwich ? `<button class="icon-btn" id="insp-sandwich">Open in Sandwich</button>` : ""}
+          <button class="icon-btn" id="insp-copy">Copy Symbol</button>
+        </div>
+      </div>
+
+      <div class="tt-metrics">
+        <div class="tt-metric">
+          <div class="tt-metric-lbl">Total</div>
+          <div class="tt-metric-val mono">${fmtPct(node.total, rootTot)}</div>
+          <div class="tt-metric-sub mono">${fmtNum(node.total)} ${escHtml(COUNT_NAME)} ${fmtEstTime(node.total)}</div>
+        </div>
+        <div class="tt-metric">
+          <div class="tt-metric-lbl">Self</div>
+          <div class="tt-metric-val mono" style="color:var(--flame);">${fmtPct(node.self, rootTot)}</div>
+          <div class="tt-metric-sub mono">${fmtNum(node.self)} ${escHtml(COUNT_NAME)} ${fmtEstTime(node.self)}</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="inspector-section-title">Call Path (${ancestors.length} callers)</div>
+        <div class="stack-list">
+          ${ancestors.length ? ancestors.map(a => `
+            <div class="stack-row" data-jump-id="${a.id}">
+              <span class="stack-row-name mono">${escHtml(FRAMES[a.fid].func)}</span>
+              <span class="stack-row-pct mono">${fmtPct(a.total, rootTot)}</span>
+            </div>
+          `).join("") : `<div style="color:var(--text-muted); font-size:12px;">Top-level root frame</div>`}
+        </div>
+      </div>
+
+      <div>
+        <div class="inspector-section-title">Direct Callees (${children.length})</div>
+        <div class="stack-list">
+          ${children.length ? children.slice(0, 30).map(c => `
+            <div class="stack-row" data-jump-id="${c.id}">
+              <span class="stack-row-name mono">${escHtml(FRAMES[c.fid].func)}</span>
+              <span class="stack-row-pct mono">${fmtPct(c.total, node.total)}</span>
+            </div>
+          `).join("") : `<div style="color:var(--text-muted); font-size:12px;">Leaf frame (100% self-time)</div>`}
+        </div>
+      </div>
+    `;
+
+    document.getElementById("insp-zoom").addEventListener("click", () => {
+      closeInspector();
+      switchView("flame");
+      animateZoomTo(node);
+    });
+    const sandwichBtn = document.getElementById("insp-sandwich");
+    if (sandwichBtn) {
+      sandwichBtn.addEventListener("click", () => {
+        closeInspector();
+        openInSandwich(node.fid);
+      });
+    }
+    document.getElementById("insp-copy").addEventListener("click", () => {
+      navigator.clipboard?.writeText(f.raw).then(() => showToast("Copied symbol to clipboard")).catch(() => showToast(f.raw));
+    });
+    body.querySelectorAll("[data-jump-id]").forEach(row => {
+      row.addEventListener("click", () => {
+        const nid = Number(row.dataset.jumpId);
+        const target = ALL_NODES_BY_ID.get(nid);
+        if (target) openInspector(target);
+      });
+    });
+
+    document.getElementById("inspector-backdrop").classList.add("open");
+    document.getElementById("inspector-drawer").classList.add("open");
+  }
+
+  function closeInspector() {
+    document.getElementById("inspector-backdrop").classList.remove("open");
+    document.getElementById("inspector-drawer").classList.remove("open");
+  }
+
+  // -------------------------------------------------------------------------
+  // 11. View 2: Hotspots Ranked Table
+  // -------------------------------------------------------------------------
+  function initHotspots() {
+    const filterEl = document.getElementById("hotspots-cat-filters");
+    const counts = { all: ALL_FN_LIST.length };
+    ALL_FN_LIST.forEach(s => {
+      const c = s.frame.cat;
+      counts[c] = (counts[c] || 0) + 1;
+    });
+
+    const cats = ["all", "user", "third_party", "stdlib", "frozen", "telex", "thread", "process", "runtime"]
+      .filter(c => c === "all" || counts[c] > 0);
+
+    filterEl.innerHTML = cats.map(c => {
+      const label = c === "all" ? "All" : getCat(c).label;
+      return `<button class="filter-pill ${c === state.hotspotsCat ? "active" : ""}" data-cat="${c}">${escHtml(label)} <span class="mono" style="opacity:.65">${counts[c] || 0}</span></button>`;
+    }).join("");
+
+    filterEl.querySelectorAll(".filter-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.hotspotsCat = btn.dataset.cat;
+        filterEl.querySelectorAll(".filter-pill").forEach(b => b.classList.toggle("active", b === btn));
+        renderHotspotsTable();
+      });
+    });
+
+    document.getElementById("hotspots-search").addEventListener("input", (e) => {
+      state.hotspotsSearch = e.target.value.trim().toLowerCase();
+      renderHotspotsTable();
+    });
+
+    document.querySelectorAll("#hotspots-table thead th.sortable").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sort;
+        if (state.hotspotsSort === key) {
+          state.hotspotsDir *= -1;
+        } else {
+          state.hotspotsSort = key;
+          state.hotspotsDir = key === "func" ? 1 : -1;
+        }
+        renderHotspotsTable();
+      });
+    });
+
+    renderHotspotsTable();
+  }
+
+  function renderHotspotsTable() {
+    const tbody = document.getElementById("hotspots-tbody");
+    let rows = ALL_FN_LIST;
+    if (state.hotspotsCat !== "all") {
+      rows = rows.filter(r => r.frame.cat === state.hotspotsCat);
+    }
+    if (state.hotspotsSearch) {
+      rows = rows.filter(r =>
+        r.frame.func.toLowerCase().includes(state.hotspotsSearch) ||
+        r.frame.raw.toLowerCase().includes(state.hotspotsSearch)
+      );
+    }
+
+    const key = state.hotspotsSort;
+    const dir = state.hotspotsDir;
+    rows = [...rows].sort((a, b) => {
+      if (key === "func") return a.frame.func.localeCompare(b.frame.func) * dir;
+      return (a[key] - b[key]) * dir;
+    });
+
+    // Update header sort arrows
+    document.querySelectorAll("#hotspots-table thead th.sortable").forEach(th => {
+      const base = th.textContent.replace(/ [▲▼]$/, "");
+      th.textContent = th.dataset.sort === key ? `${base} ${dir === -1 ? "▼" : "▲"}` : base;
+    });
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:32px; color:var(--text-muted);">No matching functions</td></tr>`;
+      return;
+    }
+
+    const limit = Math.min(rows.length, 300);
+    const html = [];
+    for (let i = 0; i < limit; i++) {
+      const r = rows[i];
+      const cat = getCat(r.frame.cat);
+      const selfPct = TOTAL_SAMPLES ? (r.self / TOTAL_SAMPLES) * 100 : 0;
+      const totPct = TOTAL_SAMPLES ? (r.total / TOTAL_SAMPLES) * 100 : 0;
+      html.push(`
+        <tr data-fid="${r.fid}">
+          <td>
+            <div class="fn-cell">
+              <span class="cat-dot" style="background:${cat.color}"></span>
+              <span class="fn-name mono" title="${escHtml(r.frame.raw)}">${escHtml(r.frame.func)}</span>
+            </div>
+          </td>
+          <td><div class="loc-cell mono" title="${escHtml(r.frame.loc)}">${escHtml(r.frame.short_loc || "—")}</div></td>
+          <td><span class="tt-cat">${escHtml(cat.label)}</span></td>
+          <td class="num">
+            <div class="bar-cell mono">
+              <span>${fmtPct(r.self, TOTAL_SAMPLES)}</span>
+              <div class="inline-bar"><div class="inline-bar-fill" style="width:${Math.min(100, selfPct).toFixed(1)}%; background:var(--flame);"></div></div>
+            </div>
+          </td>
+          <td class="num">
+            <div class="bar-cell mono">
+              <span>${fmtPct(r.total, TOTAL_SAMPLES)}</span>
+              <div class="inline-bar"><div class="inline-bar-fill" style="width:${Math.min(100, totPct).toFixed(1)}%; background:var(--accent);"></div></div>
+            </div>
+          </td>
+          <td class="num mono" style="color:var(--text-secondary);">${fmtNum(r.calls)}</td>
+          <td class="num">
+            <div class="row-actions">
+              <button class="tiny-btn" data-action="flame" data-fid="${r.fid}">Flame</button>
+              <button class="tiny-btn" data-action="sandwich" data-fid="${r.fid}">Sandwich</button>
+            </div>
+          </td>
+        </tr>
+      `);
+    }
+    if (rows.length > limit) {
+      html.push(
+        `<tr style="cursor:default;"><td colspan="7" style="text-align:center; padding:10px; color:var(--text-muted); font-size:11.5px;">Showing top ${fmtNum(limit)} of ${fmtNum(rows.length)} functions — use search or category filters to narrow results.</td></tr>`
+      );
+    }
+    tbody.innerHTML = html.join("");
+
+    tbody.querySelectorAll("button[data-action]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const fid = Number(btn.dataset.fid);
+        if (btn.dataset.action === "flame") focusFunctionInFlame(fid);
+        else openInSandwich(fid);
+      });
+    });
+    tbody.querySelectorAll("tr[data-fid]").forEach(tr => {
+      tr.addEventListener("click", () => openInSandwich(Number(tr.dataset.fid)));
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 12. View 3: Sandwich View (Callers <-> Focus <-> Callees)
+  // -------------------------------------------------------------------------
+  function ensureSandwichOption(sel, fid) {
+    if (!sel || fid === null || fid === undefined) return;
+    const strFid = String(fid);
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === strFid) return;
+    }
+    const st = FN_STATS.get(fid);
+    if (!st) return;
+    const opt = document.createElement("option");
+    opt.value = strFid;
+    opt.textContent = `${st.frame.func} — Total ${fmtPct(st.total, TOTAL_SAMPLES)} / Self ${fmtPct(st.self, TOTAL_SAMPLES)}`;
+    sel.appendChild(opt);
+  }
+
+  function initSandwich() {
+    const sel = document.getElementById("sandwich-select");
+    const sorted = [...ALL_FN_LIST].sort((a, b) => b.total - a.total || b.self - a.self);
+    sel.innerHTML = sorted
+      .slice(0, 500)
+      .map(s => `<option value="${s.fid}">${escHtml(s.frame.func)} — Total ${fmtPct(s.total, TOTAL_SAMPLES)} / Self ${fmtPct(s.self, TOTAL_SAMPLES)}</option>`)
+      .join("");
+    if (state.sandwichFid !== null) {
+      ensureSandwichOption(sel, state.sandwichFid);
+      sel.value = String(state.sandwichFid);
+    }
+    sel.addEventListener("change", () => {
+      state.sandwichFid = Number(sel.value);
+      renderSandwich();
+    });
+    document.getElementById("btn-sandwich-to-flame").addEventListener("click", () => {
+      if (state.sandwichFid !== null) focusFunctionInFlame(state.sandwichFid);
+    });
+    renderSandwich();
+  }
+
+  function openInSandwich(fid) {
+    if (!FN_STATS.has(fid)) return;
+    state.sandwichFid = fid;
+    const sel = document.getElementById("sandwich-select");
+    if (sel) {
+      ensureSandwichOption(sel, fid);
+      sel.value = String(fid);
+    }
+    switchView("sandwich");
+    renderSandwich();
+  }
+
+  function renderSandwich() {
+    const hero = document.getElementById("sandwich-hero");
+    const callersBody = document.getElementById("sandwich-callers-tbody");
+    const calleesBody = document.getElementById("sandwich-callees-tbody");
+
+    const st = FN_STATS.get(state.sandwichFid);
+    if (!st) {
+      hero.innerHTML = `<div style="color:var(--text-muted);">No function selected</div>`;
+      callersBody.innerHTML = "";
+      calleesBody.innerHTML = "";
+      return;
+    }
+
+    const cat = getCat(st.frame.cat);
+    hero.innerHTML = `
+      <div style="min-width:0;">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+          <span class="tt-cat"><span class="cat-dot" style="background:${cat.color}"></span>${escHtml(cat.label)}</span>
+          <span class="mono" style="font-size:11px; color:var(--text-secondary);">${fmtNum(st.calls)} occurrences in call tree</span>
+        </div>
+        <div class="mono" style="font-size:16px; font-weight:700;">${escHtml(st.frame.func)}</div>
+        <div class="mono" style="font-size:11.5px; color:var(--text-secondary);">${escHtml(st.frame.loc || st.frame.raw)}</div>
+      </div>
+      <div style="display:flex; gap:18px; flex-shrink:0;">
+        <div>
+          <div class="meta-label">Total Time</div>
+          <div class="mono" style="font-size:18px; font-weight:700;">${fmtPct(st.total, TOTAL_SAMPLES)}</div>
+          <div class="mono" style="font-size:11px; color:var(--text-secondary);">${fmtNum(st.total)} ${escHtml(COUNT_NAME)} ${fmtEstTime(st.total)}</div>
+        </div>
+        <div>
+          <div class="meta-label">Self Time</div>
+          <div class="mono" style="font-size:18px; font-weight:700; color:var(--flame);">${fmtPct(st.self, TOTAL_SAMPLES)}</div>
+          <div class="mono" style="font-size:11px; color:var(--text-secondary);">${fmtNum(st.self)} ${escHtml(COUNT_NAME)} ${fmtEstTime(st.self)}</div>
+        </div>
+      </div>
+    `;
+
+    // Deduplicate nested recursive edges so caller/callee shares stay strictly within [0%, 100%]
+    const callerMap = new Map();
+    const calleeMap = new Map();
+    const targetFid = st.fid;
+
+    function hasAncestorEdge(startNode, parentFid, childFid) {
+      let cur = startNode;
+      while (cur && cur.parent) {
+        if (cur.parent.fid === parentFid && cur.fid === childFid) return true;
+        cur = cur.parent;
+      }
+      return false;
+    }
+
+    st.nodes.forEach(node => {
+      if (node.parent && node.parent.depth > 0) {
+        const pfid = node.parent.fid;
+        if (!hasAncestorEdge(node.parent, pfid, targetFid)) {
+          callerMap.set(pfid, (callerMap.get(pfid) || 0) + node.total);
+        }
+      }
+      node.children.forEach(ch => {
+        if (!hasAncestorEdge(node, targetFid, ch.fid)) {
+          calleeMap.set(ch.fid, (calleeMap.get(ch.fid) || 0) + ch.total);
+        }
+      });
+    });
+
+    const callers = Array.from(callerMap.entries()).sort((a, b) => b[1] - a[1]);
+    const callees = Array.from(calleeMap.entries()).sort((a, b) => b[1] - a[1]);
+    const baseTotal = st.total || 1;
+
+    document.getElementById("sandwich-callers-count").textContent = `${callers.length} callers`;
+    document.getElementById("sandwich-callees-count").textContent = `${callees.length} callees`;
+
+    callersBody.innerHTML = callers.length ? callers.map(([fid, weight]) => {
+      const f = FRAMES[fid];
+      const pct = Math.min(100, (weight / baseTotal) * 100);
+      return `
+        <tr data-pivot-fid="${fid}">
+          <td>
+            <div class="fn-cell">
+              <span class="cat-dot" style="background:${getCat(f.cat).color}"></span>
+              <span class="fn-name mono">${escHtml(f.func)}${fid === targetFid ? ' <span style="opacity:.6;font-weight:400;">(recursive)</span>' : ""}</span>
+            </div>
+            <div class="loc-cell mono">${escHtml(f.short_loc || "")}</div>
+          </td>
+          <td class="num">
+            <div class="bar-cell mono">
+              <span>${pct.toFixed(1)}%</span>
+              <div class="inline-bar"><div class="inline-bar-fill" style="width:${pct.toFixed(1)}%; background:var(--accent);"></div></div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("") : `<tr><td colspan="2" style="padding:28px; text-align:center; color:var(--text-muted);">No upstream callers (top-level frame)</td></tr>`;
+
+    const calleeRows = [];
+    if (st.self > 0) {
+      const sp = Math.min(100, (st.self / baseTotal) * 100);
+      calleeRows.push(`
+        <tr style="cursor:default; background:var(--flame-soft);">
+          <td><div class="fn-cell"><span class="cat-dot" style="background:var(--flame)"></span><span class="fn-name mono">(Self time inside ${escHtml(st.frame.func)})</span></div></td>
+          <td class="num">
+            <div class="bar-cell mono">
+              <span style="color:var(--flame); font-weight:700;">${sp.toFixed(1)}%</span>
+              <div class="inline-bar"><div class="inline-bar-fill" style="width:${sp.toFixed(1)}%; background:var(--flame);"></div></div>
+            </div>
+          </td>
+        </tr>
+      `);
+    }
+    callees.forEach(([fid, weight]) => {
+      const f = FRAMES[fid];
+      const pct = Math.min(100, (weight / baseTotal) * 100);
+      calleeRows.push(`
+        <tr data-pivot-fid="${fid}">
+          <td>
+            <div class="fn-cell">
+              <span class="cat-dot" style="background:${getCat(f.cat).color}"></span>
+              <span class="fn-name mono">${escHtml(f.func)}${fid === targetFid ? ' <span style="opacity:.6;font-weight:400;">(recursive)</span>' : ""}</span>
+            </div>
+            <div class="loc-cell mono">${escHtml(f.short_loc || "")}</div>
+          </td>
+          <td class="num">
+            <div class="bar-cell mono">
+              <span>${pct.toFixed(1)}%</span>
+              <div class="inline-bar"><div class="inline-bar-fill" style="width:${pct.toFixed(1)}%; background:var(--cyan);"></div></div>
+            </div>
+          </td>
+        </tr>
+      `);
+    });
+    calleesBody.innerHTML = calleeRows.length ? calleeRows.join("") : `<tr><td colspan="2" style="padding:28px; text-align:center; color:var(--text-muted);">Leaf frame (no callees)</td></tr>`;
+
+    [callersBody, calleesBody].forEach(tb => {
+      tb.querySelectorAll("tr[data-pivot-fid]").forEach(tr => {
+        tr.addEventListener("click", () => openInSandwich(Number(tr.dataset.pivotFid)));
+      });
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 13. View 4: Expandable Call Tree
+  // -------------------------------------------------------------------------
+  function expandHotPath() {
+    state.treeExpanded.clear();
+    if (!FULL_ROOT) return;
+    let cur = FULL_ROOT;
+    while (cur && cur.children.length) {
+      state.treeExpanded.add(cur.id);
+      const heaviest = [...cur.children].sort((a, b) => b.total - a.total)[0];
+      cur = heaviest;
+    }
+    renderCallTree();
+  }
+
+  function expandTopLevels(maxLevel) {
+    state.treeExpanded.clear();
+    if (!FULL_ROOT) return;
+    const stack = [[FULL_ROOT, 0]];
+    while (stack.length) {
+      const [node, d] = stack.pop();
+      if (!node || d >= maxLevel) continue;
+      state.treeExpanded.add(node.id);
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push([node.children[i], d + 1]);
+      }
+    }
+    renderCallTree();
+  }
+
+  function initCallTree() {
+    expandHotPath();
+    document.getElementById("btn-tree-hotpath").addEventListener("click", expandHotPath);
+    document.getElementById("btn-tree-expand3").addEventListener("click", () => expandTopLevels(3));
+    document.getElementById("btn-tree-collapse").addEventListener("click", () => {
+      state.treeExpanded.clear();
+      if (FULL_ROOT) state.treeExpanded.add(FULL_ROOT.id);
+      renderCallTree();
+    });
+    document.getElementById("tree-search").addEventListener("input", (e) => {
+      state.treeSearch = e.target.value.trim().toLowerCase();
+      renderCallTree();
+    });
+  }
+
+  function renderCallTree() {
+    const tbody = document.getElementById("tree-tbody");
+    if (!FULL_ROOT || TOTAL_SAMPLES === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:32px; color:var(--text-muted);">No call tree data</td></tr>`;
+      return;
+    }
+
+    const q = state.treeSearch;
+    const rows = [];
+    const MAX_ROWS = 500;
+
+    // When searching, retain ancestor chain of every matching node so hierarchy stays intact
+    let visibleIds = null;
+    let matchedIds = null;
+    if (q) {
+      visibleIds = new Set();
+      matchedIds = new Set();
+      ALL_NODES_BY_ID.forEach((node) => {
+        if (node.depth === 0) return;
+        const f = FRAMES[node.fid];
+        if (f.func.toLowerCase().includes(q) || f.raw.toLowerCase().includes(q)) {
+          matchedIds.add(node.id);
+          let cur = node;
+          while (cur) {
+            visibleIds.add(cur.id);
+            cur = cur.parent;
+          }
+        }
+      });
+    }
+
+    let truncated = false;
+    const stack = [[FULL_ROOT, 0]];
+    while (stack.length) {
+      const [node, indent] = stack.pop();
+      if (visibleIds && !visibleIds.has(node.id)) continue;
+      const kids = [...node.children].sort((a, b) => b.total - a.total);
+
+      if (node.depth > 0) {
+        if (rows.length >= MAX_ROWS) {
+          truncated = true;
+          break;
+        }
+        const f = FRAMES[node.fid];
+        const isMatched = matchedIds ? matchedIds.has(node.id) : false;
+        const isOpen = q ? true : state.treeExpanded.has(node.id);
+        const visibleKids = visibleIds ? kids.filter(k => visibleIds.has(k.id)) : kids;
+        const hasKids = visibleKids.length > 0;
+        const totPct = (node.total / TOTAL_SAMPLES) * 100;
+        const selfPct = (node.self / TOTAL_SAMPLES) * 100;
+        const cat = getCat(f.cat);
+        rows.push(`
+          <tr data-tree-id="${node.id}" style="${isMatched ? "background:var(--accent-soft);" : ""}">
+            <td>
+              <div style="display:flex; align-items:center; gap:6px; padding-left:${indent * 18}px;">
+                ${hasKids && !q
+                  ? `<button class="tree-toggle" data-toggle-id="${node.id}">${isOpen ? "▾" : "▸"}</button>`
+                  : `<span style="width:18px; display:inline-block; text-align:center; color:var(--text-muted);">${hasKids ? "▾" : ""}</span>`}
+                <span class="cat-dot" style="background:${cat.color}"></span>
+                <span class="fn-name mono" style="${q && !isMatched ? "opacity:0.65;" : ""}">${escHtml(f.func)}</span>
+                <span class="loc-cell mono" style="margin-left:4px;">${escHtml(f.short_loc || "")}</span>
+              </div>
+            </td>
+            <td class="num">
+              <div class="bar-cell mono">
+                <span>${fmtPct(node.total, TOTAL_SAMPLES)}</span>
+                <div class="inline-bar"><div class="inline-bar-fill" style="width:${Math.min(100, totPct).toFixed(1)}%; background:var(--accent);"></div></div>
+              </div>
+            </td>
+            <td class="num mono" style="${selfPct >= 5 ? "color:var(--flame); font-weight:650;" : "color:var(--text-secondary);"}">
+              ${fmtPct(node.self, TOTAL_SAMPLES)} <span style="opacity:.65">(${fmtNum(node.self)})</span>
+            </td>
+            <td class="num">
+              <button class="tiny-btn" data-zoom-node="${node.id}">Zoom</button>
+            </td>
+          </tr>
+        `);
+      }
+
+      if (node.depth === 0 || q || state.treeExpanded.has(node.id)) {
+        const nextIndent = node.depth === 0 ? 0 : indent + 1;
+        for (let i = kids.length - 1; i >= 0; i--) {
+          stack.push([kids[i], nextIndent]);
+        }
+      }
+    }
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:32px; color:var(--text-muted);">No matching frames</td></tr>`;
+      return;
+    }
+    if (truncated) {
+      rows.push(
+        `<tr style="cursor:default;"><td colspan="4" style="text-align:center; padding:10px; color:var(--text-muted); font-size:11.5px;">Showing first ${fmtNum(MAX_ROWS)} rows — collapse branches or use search to narrow results.</td></tr>`
+      );
+    }
+    tbody.innerHTML = rows.join("");
+
+    tbody.querySelectorAll("[data-toggle-id]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = Number(btn.dataset.toggleId);
+        if (state.treeExpanded.has(id)) state.treeExpanded.delete(id);
+        else state.treeExpanded.add(id);
+        renderCallTree();
+      });
+    });
+
+    tbody.querySelectorAll("[data-zoom-node]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = Number(btn.dataset.zoomNode);
+        state.rootFilterNode = FULL_ROOT;
+        const sel = document.getElementById("root-filter");
+        if (sel) sel.value = "__all__";
+        switchView("flame");
+        rebuildLayout(true);
+        const target = ALL_NODES_BY_ID.get(id);
+        if (target) animateZoomTo(target);
+      });
+    });
+
+    if (!q) {
+      tbody.querySelectorAll("tr[data-tree-id]").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const id = Number(tr.dataset.treeId);
+          if (state.treeExpanded.has(id)) state.treeExpanded.delete(id);
+          else state.treeExpanded.add(id);
+          renderCallTree();
+        });
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 14. Cross-View Navigation & Export Helpers
+  // -------------------------------------------------------------------------
+  function switchView(view) {
+    state.view = view;
+    document.querySelectorAll(".view-tab").forEach(btn => {
+      const active = btn.dataset.view === view;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll(".view-panel").forEach(p => {
+      p.classList.toggle("active", p.id === "view-" + view);
+    });
+    if (view === "flame") {
+      requestAnimationFrame(() => {
+        renderFlameCanvas();
+        renderMinimap();
+      });
+    }
+  }
+
+  function focusFunctionInFlame(fid) {
+    const st = FN_STATS.get(fid);
+    if (!st) return;
+    switchView("flame");
+
+    const heaviestNode = [...st.nodes].sort((a, b) => b.total - a.total)[0];
+    if (heaviestNode && !state.flatNodes.includes(heaviestNode)) {
+      // Reset thread/process filter when target function belongs to a filtered-out root
+      state.rootFilterNode = FULL_ROOT;
+      const rootSel = document.getElementById("root-filter");
+      if (rootSel) rootSel.value = "__all__";
+      rebuildLayout(true);
+    }
+
+    const searchInput = document.getElementById("fg-search");
+    state.searchQuery = st.frame.func;
+    state.searchRegex = false;
+    document.getElementById("btn-search-regex").classList.remove("active");
+    searchInput.value = st.frame.func;
+    runSearch(true);
+
+    if (heaviestNode && state.flatNodes.includes(heaviestNode)) {
+      animateZoomTo(heaviestNode);
+    }
+    showToast(`Focused: ${st.frame.func}`);
+  }
+
+  function exportPng() {
+    if (!state.rootFilterNode || !state.flatNodes.length) {
+      showToast("Nothing to export");
+      return;
+    }
+    // Render cleanly even if invoked while viewing another tab
+    const mainEl = document.querySelector(".main-content");
+    const vp = document.getElementById("fg-viewport");
+    const exportW = (state.view === "flame" && vp && vp.clientWidth > 0)
+      ? vp.clientWidth
+      : Math.max(1200, mainEl ? mainEl.clientWidth - 36 : 1200);
+    const srcCanvas = document.createElement("canvas");
+    drawFlameToCanvas(srcCanvas, exportW, 420);
+
+    const out = document.createElement("canvas");
+    out.width = srcCanvas.width;
+    out.height = srcCanvas.height;
+    const octx = out.getContext("2d");
+    octx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--canvas-bg").trim() || "#0b0f17";
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.drawImage(srcCanvas, 0, 0);
+
+    const a = document.createElement("a");
+    a.download = (META.title || "telex-flamegraph").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png";
+    a.href = out.toDataURL("image/png");
+    a.click();
+    showToast("Exported PNG snapshot");
+  }
+
+  function exportFolded() {
+    if (!FULL_ROOT || TOTAL_SAMPLES === 0) {
+      showToast("Nothing to export");
+      return;
+    }
+    // Iterative DFS with shared mutable path array (O(N) allocations, safe on deep stacks)
+    const lines = [];
+    const path = [];
+    const stack = [[FULL_ROOT, false]];
+    while (stack.length) {
+      const [node, isExit] = stack.pop();
+      if (isExit) {
+        path.pop();
+        continue;
+      }
+      if (node.depth > 0) {
+        path.push(FRAMES[node.fid].raw);
+        stack.push([node, true]);
+      }
+      if (node.self > 0 && path.length) {
+        lines.push(`${path.join(";")} ${node.self}`);
+      }
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push([node.children[i], false]);
+      }
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.download = "telex-profile.folded";
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showToast(`Downloaded ${lines.length} folded stacks`);
+  }
+
+  // -------------------------------------------------------------------------
+  // 15. Wire Events & Keyboard Shortcuts
+  // -------------------------------------------------------------------------
+  function wireEvents() {
+    // View tabs
+    document.querySelectorAll(".view-tab").forEach(btn => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+
+    // Header actions
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark");
+    });
+
+    document.getElementById("btn-meta").addEventListener("click", (e) => {
+      const drawer = document.getElementById("meta-drawer");
+      const isOpen = drawer.classList.toggle("open");
+      e.currentTarget.classList.toggle("active", isOpen);
+    });
+
+    document.getElementById("btn-toggle-kpi").addEventListener("click", (e) => {
+      const strip = document.getElementById("kpi-strip");
+      const collapsed = strip.classList.toggle("collapsed");
+      e.currentTarget.classList.toggle("active", !collapsed);
+      renderFlameCanvas();
+    });
+    document.getElementById("btn-toggle-kpi").classList.add("active");
+
+    document.getElementById("btn-export-png").addEventListener("click", exportPng);
+    document.getElementById("btn-export-folded").addEventListener("click", exportFolded);
+
+    // Shortcuts modal
+    const modal = document.getElementById("shortcuts-modal");
+    document.getElementById("btn-shortcuts").addEventListener("click", () => modal.classList.add("open"));
+    document.getElementById("btn-close-shortcuts").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+
+    // Inspector close
+    document.getElementById("btn-close-inspector").addEventListener("click", closeInspector);
+    document.getElementById("inspector-backdrop").addEventListener("click", closeInspector);
+
+    // Flamegraph toolbar controls
+    const searchInput = document.getElementById("fg-search");
+    searchInput.addEventListener("input", () => {
+      state.searchQuery = searchInput.value;
+      runSearch(true);
+    });
+    document.getElementById("btn-search-regex").addEventListener("click", (e) => {
+      state.searchRegex = !state.searchRegex;
+      e.currentTarget.classList.toggle("active", state.searchRegex);
+      runSearch(true);
+    });
+    document.getElementById("btn-search-ic").addEventListener("click", (e) => {
+      state.searchIgnoreCase = !state.searchIgnoreCase;
+      e.currentTarget.classList.toggle("active", state.searchIgnoreCase);
+      runSearch(true);
+    });
+    document.getElementById("btn-search-clear").addEventListener("click", () => {
+      searchInput.value = "";
+      state.searchQuery = "";
+      runSearch(true);
+    });
+
+    // Sort / layout mode
+    const btnClassic = document.getElementById("sort-classic");
+    const btnLH = document.getElementById("sort-left-heavy");
+    const btnOrig = document.getElementById("sort-original");
+    function setSortMode(mode) {
+      state.sortMode = mode;
+      btnClassic.classList.toggle("active", mode === "classic");
+      btnLH.classList.toggle("active", mode === "left-heavy");
+      btnOrig.classList.toggle("active", mode === "original");
+      rebuildLayout(false);
+    }
+    btnClassic.addEventListener("click", () => setSortMode("classic"));
+    btnLH.addEventListener("click", () => setSortMode("left-heavy"));
+    btnOrig.addEventListener("click", () => setSortMode("original"));
+
+    // Orientation
+    const btnFlame = document.getElementById("orient-flame");
+    const btnIcicle = document.getElementById("orient-icicle");
+    function syncOrientButtons() {
+      btnFlame.classList.toggle("active", !state.inverted);
+      btnIcicle.classList.toggle("active", state.inverted);
+      const orientStr = state.inverted ? "inverted" : "standard";
+      document.documentElement.setAttribute("data-orientation", orientStr);
+      document.body.setAttribute("data-orientation", orientStr);
+    }
+
+    syncOrientButtons();
+    btnFlame.addEventListener("click", () => {
+      state.inverted = false;
+      syncOrientButtons();
+      renderFlameCanvas();
+      renderMinimap();
+      scrollToRootAnchor();
+    });
+    btnIcicle.addEventListener("click", () => {
+      state.inverted = true;
+      syncOrientButtons();
+      renderFlameCanvas();
+      renderMinimap();
+      scrollToRootAnchor();
+    });
+
+    // Color mode
+    document.getElementById("color-mode").addEventListener("change", (e) => {
+      state.colorMode = e.target.value;
+      renderFlameCanvas();
+      renderMinimap();
+    });
+
+    document.getElementById("btn-reset-zoom").addEventListener("click", resetZoom);
+    document.getElementById("minimap-wrap").addEventListener("click", resetZoom);
+
+    // Canvas mouse interactions
+    const canvas = document.getElementById("fg-canvas");
+    const statusText = document.getElementById("fg-status-text");
+
+    canvas.addEventListener("mousemove", (e) => {
+      const hit = hitTest(e.clientX, e.clientY);
+      if (hit !== state.hoveredNode) {
+        state.hoveredNode = hit;
+        canvas.style.cursor = hit ? "pointer" : "default";
+        renderFlameCanvas();
+      }
+      if (hit) {
+        showTooltip(hit, e.clientX, e.clientY);
+        const f = FRAMES[hit.fid];
+        const rootTot = state.rootFilterNode ? state.rootFilterNode.total : TOTAL_SAMPLES;
+        statusText.textContent = `${f.raw} — Total: ${fmtPct(hit.total, rootTot)} (${fmtNum(hit.total)}) · Self: ${fmtPct(hit.self, rootTot)} (${fmtNum(hit.self)})`;
+      } else {
+        showTooltip(null);
+        statusText.textContent = "Hover over a frame to inspect · Click to zoom · Right-click for callers & callees";
+      }
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      state.hoveredNode = null;
+      showTooltip(null);
+      renderFlameCanvas();
+    });
+
+    canvas.addEventListener("click", (e) => {
+      const hit = hitTest(e.clientX, e.clientY);
+      if (hit) {
+        animateZoomTo(hit);
+      }
+    });
+
+    canvas.addEventListener("contextmenu", (e) => {
+      const hit = hitTest(e.clientX, e.clientY);
+      if (hit) {
+        e.preventDefault();
+        showTooltip(null);
+        openInspector(hit);
+      }
+    });
+
+    // Responsive redraws via ResizeObserver + window resize fallback
+    let resizeTimer = null;
+    function scheduleRedraw() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (state.view === "flame") {
+          renderFlameCanvas();
+          renderMinimap();
+        }
+      }, 40);
+    }
+    window.addEventListener("resize", scheduleRedraw);
+    const vpEl = document.getElementById("fg-viewport");
+    if (typeof ResizeObserver !== "undefined" && vpEl) {
+      new ResizeObserver(scheduleRedraw).observe(vpEl);
+    }
+
+    // Global keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        switchView("flame");
+        searchInput.focus();
+        searchInput.select();
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (modal.classList.contains("open")) { modal.classList.remove("open"); return; }
+        if (document.getElementById("inspector-drawer").classList.contains("open")) { closeInspector(); return; }
+        if (inInput) { document.activeElement.blur(); return; }
+        resetZoom();
+        return;
+      }
+
+      // Never intercept browser/OS modifier shortcuts (Cmd+R, Cmd+T, Cmd+1..4, DevTools, etc.)
+      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === "/") {
+        e.preventDefault();
+        switchView("flame");
+        searchInput.focus();
+      } else if (e.key === "1") {
+        switchView("flame");
+      } else if (e.key === "2") {
+        switchView("hotspots");
+      } else if (e.key === "3") {
+        switchView("sandwich");
+      } else if (e.key === "4") {
+        switchView("tree");
+      } else if (e.key.toLowerCase() === "i") {
+        state.inverted = !state.inverted;
+        syncOrientButtons();
+        renderFlameCanvas();
+        renderMinimap();
+        scrollToRootAnchor();
+      } else if (e.key.toLowerCase() === "t") {
+        applyTheme(state.theme === "dark" ? "light" : "dark");
+      } else if (e.key.toLowerCase() === "r") {
+        resetZoom();
+      } else if (e.key === "?") {
+        modal.classList.toggle("open");
+      }
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 16. Boot
+  // -------------------------------------------------------------------------
+  initHeaderAndMeta();
+  renderKpiCards();
+  initRootFilter();
+  initHotspots();
+  initSandwich();
+  initCallTree();
+  wireEvents();
+  applyTheme(state.theme);
+  rebuildLayout(true);
+  requestAnimationFrame(() => {
+    const vp = document.getElementById("fg-viewport");
+    if (vp) vp.scrollTop = state.inverted ? 0 : vp.scrollHeight;
+  });
+})();
+</script>
+</body>
+</html>

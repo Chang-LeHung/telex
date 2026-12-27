@@ -178,6 +178,7 @@ result.svg
 result.html
 test_sampler.stack
 *.svg
+!docs/assets/*.svg
 *.folded
 
 # Test binaries and debug symbols

@@ -129,7 +129,7 @@ def profile(
     verbose: bool = True,
     full_path: bool = False,
     width: int = 1200,
-    file: str = "result.svg",
+    file: str = "result.html",
 ):
     """
     A decorator for profiling functions.
@@ -151,8 +151,8 @@ def profile(
         regex_patterns: List of regex patterns for filtering stack traces
         verbose: If True, print progress and completion messages when saving
         full_path: If True, display absolute file paths instead of relative paths
-        width: Width in pixels for generated flame graph SVGs.
-        file: Output filename for the flame graph. Default is "result.svg".
+        width: Width hint in pixels for generated HTML flame graphs.
+        file: Output filename for the HTML flame graph. Default is "result.html".
 
     Usage:
         @profile
@@ -167,7 +167,7 @@ def profile(
             pass
 
         # With automatic file saving:
-        @profile(file="my_profile.svg")
+        @profile(file="my_profile.html")
         def my_function():
             # function code here
             pass
@@ -177,7 +177,7 @@ def profile(
         import functools
 
         # Create the sampler instance
-        # Use default "result.svg" if file is not specified
+        # Use default "result.html" if file is not specified
         sampler = Profiler(
             sampling_interval=sampling_interval,
             debug=debug,
@@ -272,7 +272,7 @@ class Profiler:
         tree_mode: bool = False,
         focus_mode: bool = False,
         timeout: int = 10,
-        output: str = "result.svg",
+        output: str = "result.html",
         folded_saved: bool = False,
         folded_filename: str = "result.folded",
         merge: bool = False,
@@ -285,7 +285,7 @@ class Profiler:
             verbose (bool): Enable verbose output messages during profiling.
             full_path (bool): Display absolute file path in the flamegraph.
             inverted (bool): Render flame graphs with the root frame at the top.
-            width (int): SVG width in pixels for generated flamegraphs.
+            width (int): Width hint in pixels for generated HTML flamegraphs.
             sampling_interval (int): The interval at which the sampler will sample the
                 current stack trace.
             time (str): Timer source selection. "cpu" uses SIGPROF/ITIMER_PROF;

@@ -22,11 +22,7 @@ def _is_testing() -> bool:
 
 
 def _safe_print(message: str) -> None:
-    """Print m        if not self.torch_export_chrome_trace:
-        args.append("--no-torch-export-chrome-trace")
-    if self.torch_sort_by != "cpu_time_total":      if not self.torch_export_chrome_trace:
-        args.append("--no-torch-export-chrome-trace")
-    if self.torch_sort_by != "cpu_time_total":nly if not in testing environment."""
+    """Print message only if not in testing environment."""
     if not _is_testing():
         logger.console.print(message)
 
@@ -139,7 +135,7 @@ class TeleXConfig:
                 "30",
                 # Output configuration
                 "--output",
-                "result.svg",
+                "result.html",
                 "--folded-file",
                 "result.folded",
                 "--folded-save",
@@ -196,7 +192,7 @@ class TeleXSamplerConfig:
         focus_mode: bool = False,
         regex_patterns: list[str] | None = None,
         # Output configuration
-        output: str = "result.svg",
+        output: str = "result.html",
         folded_file: str = "result.folded",
         folded_save: bool = False,
         width: int = 1200,
@@ -219,8 +215,8 @@ class TeleXSamplerConfig:
         torch_activities: list[str] | None = None,
         torch_record_shapes: bool = True,
         torch_profile_memory: bool = True,
-        torch_with_stack: bool = True,
-        torch_export_chrome_trace: bool = True,
+        torch_with_stack: bool = False,
+        torch_export_chrome_trace: bool = False,
         torch_sort_by: str = "cpu_time_total",
         torch_row_limit: int = 10,
     ) -> None:
@@ -260,15 +256,15 @@ class TeleXSamplerConfig:
             regex_patterns: List of regex pattern strings for filtering stack
                 traces. Only files or function/class names matching at least one pattern
                 will be included. If None or empty, all files are included. Default: None.
-            output: Output filename for the SVG flamegraph file.
-                Default: "result.svg".
+            output: Output filename for the HTML flamegraph file.
+                Default: "result.html".
             folded_file: Output filename for the folded stack trace file, which
                 contains the raw profiling data in a text format.
                 Default: "result.folded".
             folded_save: Save the folded stack traces to a file. The folded
                 format can be used for further analysis or re-generating
                 flamegraphs. Default: False.
-            width: Width in pixels for generated flamegraph SVGs.
+            width: Width hint in pixels for generated flamegraphs.
                 Default: 1200.
             merge: Merge multiple flamegraph files in multiprocess environments.
                 When True, child process data is combined into a single output.
@@ -308,9 +304,9 @@ class TeleXSamplerConfig:
             torch_profile_memory: Whether to profile memory usage in PyTorch profiler.
                 Default: True.
             torch_with_stack: Whether to record call stack in PyTorch profiler.
-                Default: True.
+                Default: False.
             torch_export_chrome_trace: Whether to export Chrome trace format.
-                Default: True.
+                Default: False.
             torch_sort_by: Sort key for PyTorch profiler statistics.
                 Default: "cpu_time_total".
             torch_row_limit: Maximum number of rows in PyTorch profiler statistics.
@@ -396,7 +392,7 @@ class TeleXSamplerConfig:
             include_telex=getattr(args_namespace, "include_telex", False),
             focus_mode=getattr(args_namespace, "focus_mode", False),
             regex_patterns=getattr(args_namespace, "regex_patterns", None),
-            output=getattr(args_namespace, "output", "result.svg"),
+            output=getattr(args_namespace, "output", "result.html"),
             folded_file=getattr(args_namespace, "folded_file", "result.folded"),
             folded_save=getattr(args_namespace, "folded_save", False),
             width=getattr(args_namespace, "width", 1200),
@@ -417,9 +413,9 @@ class TeleXSamplerConfig:
             torch_activities=getattr(args_namespace, "torch_activities", None),
             torch_record_shapes=getattr(args_namespace, "torch_record_shapes", True),
             torch_profile_memory=getattr(args_namespace, "torch_profile_memory", True),
-            torch_with_stack=getattr(args_namespace, "torch_with_stack", True),
+            torch_with_stack=getattr(args_namespace, "torch_with_stack", False),
             torch_export_chrome_trace=getattr(
-                args_namespace, "torch_export_chrome_trace", True
+                args_namespace, "torch_export_chrome_trace", False
             ),
             torch_sort_by=getattr(args_namespace, "torch_sort_by", "cpu_time_total"),
             torch_row_limit=getattr(args_namespace, "torch_row_limit", 10),
@@ -488,10 +484,10 @@ class TeleXSamplerConfig:
             res.append("--no-torch-record-shapes")
         if not self.torch_profile_memory:
             res.append("--no-torch-profile-memory")
-        if not self.torch_with_stack:
-            res.append("--no-torch-with-stack")
-        if not self.torch_export_chrome_trace:
-            res.append("--no-torch-export-chrome-trace")
+        if self.torch_with_stack:
+            res.append("--torch-with-stack")
+        if self.torch_export_chrome_trace:
+            res.append("--torch-export-chrome-trace")
         if self.torch_sort_by != "cpu_time_total":
             res.append("--torch-sort-by")
             res.append(self.torch_sort_by)

@@ -39,7 +39,7 @@ class TestChromeTraceConverter(TestBase):
         super().tearDown()
         # Clean up any generated files in test_files directory
         test_dir = Path("tests/test_files")
-        for pattern in ["*_test.folded", "*_test.svg"]:
+        for pattern in ["*_test.folded", "*_test.html", "*_test.svg"]:
             for f in test_dir.glob(pattern):
                 f.unlink(missing_ok=True)
 
@@ -222,58 +222,60 @@ class TestChromeTraceConverter(TestBase):
             converter = ChromeTraceConverter("nonexistent.json")
             converter.load_trace()
 
-    def test_svg_generation_with_default_params(self):
-        """Test SVG generation with default parameters."""
+    def test_html_generation_with_default_params(self):
+        """Test HTML generation with default parameters."""
         try:
             from telex.flamegraph import FlameGraph
         except ImportError:
             self.skipTest("FlameGraph module not available")
 
-        output_folded = "tests/test_files/trace_svg_test.folded"
-        output_svg = "tests/test_files/trace_svg_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_folded = "tests/test_files/trace_html_test.folded"
+        output_html = "tests/test_files/trace_html_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         # Generate folded file
         converter = ChromeTraceConverter(str(self.trace_file))
         converter.convert(output_folded)
 
-        # Generate SVG
+        # Generate HTML
         with open(output_folded) as f:
             lines = f.readlines()
 
         fg = FlameGraph(lines)
         fg.parse_input()
-        svg = fg.generate_svg()
+        html_content = fg.generate_html()
 
-        # Verify SVG content
-        self.assertIn("<svg", svg, "Should contain SVG tag")
-        self.assertIn("</svg>", svg, "Should have closing SVG tag")
-        self.assertGreater(len(svg), 1000, "SVG should have substantial content")
+        # Verify HTML content
+        self.assertIn("<!DOCTYPE html>", html_content, "Should contain DOCTYPE")
+        self.assertIn("</html>", html_content, "Should have closing HTML tag")
+        self.assertGreater(
+            len(html_content), 1000, "HTML should have substantial content"
+        )
 
         # Save and verify file
-        with open(output_svg, "w") as f:
-            f.write(svg)
+        with open(output_html, "w", encoding="utf-8") as f:
+            f.write(html_content)
 
-        self.assertTrue(os.path.exists(output_svg), "SVG file should be created")
-        svg_size = os.path.getsize(output_svg)
-        self.assertGreater(svg_size, 1000, "SVG file should not be empty")
+        self.assertTrue(os.path.exists(output_html), "HTML file should be created")
+        html_size = os.path.getsize(output_html)
+        self.assertGreater(html_size, 1000, "HTML file should not be empty")
 
-    def test_svg_generation_with_custom_params(self):
-        """Test SVG generation with custom FlameGraph parameters."""
+    def test_html_generation_with_custom_params(self):
+        """Test HTML generation with custom FlameGraph parameters."""
         try:
             from telex.flamegraph import FlameGraph
         except ImportError:
             self.skipTest("FlameGraph module not available")
 
-        output_folded = "tests/test_files/trace_custom_svg_test.folded"
-        output_svg = "tests/test_files/trace_custom_svg_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_folded = "tests/test_files/trace_custom_html_test.folded"
+        output_html = "tests/test_files/trace_custom_html_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         # Generate folded file
         converter = ChromeTraceConverter(str(self.trace_file))
         converter.convert(output_folded)
 
-        # Generate SVG with custom parameters
+        # Generate HTML with custom parameters
         with open(output_folded) as f:
             lines = f.readlines()
 
@@ -287,19 +289,21 @@ class TestChromeTraceConverter(TestBase):
             inverted=True,
         )
         fg.parse_input()
-        svg = fg.generate_svg()
+        html_content = fg.generate_html()
 
         # Verify custom title
-        self.assertIn("Test Custom Flame Graph", svg, "Should contain custom title")
+        self.assertIn(
+            "Test Custom Flame Graph", html_content, "Should contain custom title"
+        )
 
         # Verify countname
-        self.assertIn("microseconds", svg, "Should contain custom countname")
+        self.assertIn("microseconds", html_content, "Should contain custom countname")
 
         # Save and verify
-        with open(output_svg, "w") as f:
-            f.write(svg)
+        with open(output_html, "w", encoding="utf-8") as f:
+            f.write(html_content)
 
-        self.assertTrue(os.path.exists(output_svg), "Custom SVG should be created")
+        self.assertTrue(os.path.exists(output_html), "Custom HTML should be created")
 
     def test_folded_format_compatibility_with_flamegraph(self):
         """Test that generated folded format is compatible with FlameGraph."""
@@ -682,13 +686,13 @@ class TestChromeTraceConverter(TestBase):
         finally:
             sys.argv = old_argv
 
-    def test_cli_svg_generation(self):
-        """Test CLI with SVG generation."""
+    def test_cli_html_generation(self):
+        """Test CLI with HTML generation."""
         from telex.chrome_trace_converter import main
 
-        output_folded = "tests/test_files/trace_cli_svg_test.folded"
-        output_svg = "tests/test_files/trace_cli_svg_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_folded = "tests/test_files/trace_cli_html_test.folded"
+        output_html = "tests/test_files/trace_cli_html_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -698,23 +702,23 @@ class TestChromeTraceConverter(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
             ]
             main()
 
             self.assertTrue(os.path.exists(output_folded), "Should create folded")
-            self.assertTrue(os.path.exists(output_svg), "Should create SVG")
+            self.assertTrue(os.path.exists(output_html), "Should create HTML")
         finally:
             sys.argv = old_argv
 
-    def test_cli_svg_with_custom_params(self):
-        """Test CLI SVG generation with custom parameters."""
+    def test_cli_html_with_custom_params(self):
+        """Test CLI HTML generation with custom parameters."""
         from telex.chrome_trace_converter import main
 
-        output_folded = "tests/test_files/trace_cli_custom_svg_test.folded"
-        output_svg = "tests/test_files/trace_cli_custom_svg_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_folded = "tests/test_files/trace_cli_custom_html_test.folded"
+        output_html = "tests/test_files/trace_cli_custom_html_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -724,8 +728,8 @@ class TestChromeTraceConverter(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
                 "--title",
                 "Custom Title",
                 "--width",
@@ -740,13 +744,15 @@ class TestChromeTraceConverter(TestBase):
             ]
             main()
 
-            self.assertTrue(os.path.exists(output_svg), "Should create custom SVG")
+            self.assertTrue(os.path.exists(output_html), "Should create custom HTML")
 
-            # Verify custom parameters in SVG
-            with open(output_svg) as f:
-                svg_content = f.read()
-                self.assertIn("Custom Title", svg_content, "Should have custom title")
-                self.assertIn("microseconds", svg_content, "Should have custom countname")
+            # Verify custom parameters in HTML
+            with open(output_html, encoding="utf-8") as f:
+                html_content = f.read()
+                self.assertIn("Custom Title", html_content, "Should have custom title")
+                self.assertIn(
+                    "microseconds", html_content, "Should have custom countname"
+                )
         finally:
             sys.argv = old_argv
 
@@ -787,13 +793,13 @@ class TestChromeTraceConverter(TestBase):
         finally:
             sys.argv = old_argv
 
-    def test_cli_with_all_svg_options(self):
-        """Test CLI with all SVG customization options."""
+    def test_cli_with_all_html_options(self):
+        """Test CLI with all HTML customization options."""
         from telex.chrome_trace_converter import main
 
         output_folded = "tests/test_files/trace_all_options_test.folded"
-        output_svg = "tests/test_files/trace_all_options_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_html = "tests/test_files/trace_all_options_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -803,8 +809,8 @@ class TestChromeTraceConverter(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
                 "--title",
                 "Full Test",
                 "--width",
@@ -827,17 +833,17 @@ class TestChromeTraceConverter(TestBase):
             main()
 
             self.assertTrue(
-                os.path.exists(output_svg), "Should create SVG with all options"
+                os.path.exists(output_html), "Should create HTML with all options"
             )
         finally:
             sys.argv = old_argv
 
-    def test_cli_svg_generation_import_error(self):
-        """Test CLI SVG generation with ImportError - verify error path exists."""
+    def test_cli_html_generation_import_error(self):
+        """Test CLI HTML generation with ImportError - verify error path exists."""
         # This test documents that the ImportError handling exists in the code
         # The actual ImportError path is difficult to test because FlameGraph
         # is imported inside a try block in main(), and mocking __import__
-        # causes recursion issues. The code path exists at lines 524-530.
+        # causes recursion issues.
 
         # We can verify the code structure includes error handling
         import inspect
@@ -848,10 +854,10 @@ class TestChromeTraceConverter(TestBase):
         self.assertIn("except ImportError", source, "Should handle ImportError")
         self.assertIn("flamegraph module", source, "Should mention flamegraph")
 
-        # Just verify basic CLI works without SVG to ensure folded generation
+        # Just verify basic CLI works without HTML to ensure folded generation
         import sys
 
-        output_folded = "tests/test_files/trace_no_svg_test.folded"
+        output_folded = "tests/test_files/trace_no_html_test.folded"
         self.__class__.temp_files.append(output_folded)
 
         old_argv = sys.argv
@@ -862,16 +868,16 @@ class TestChromeTraceConverter(TestBase):
         finally:
             sys.argv = old_argv
 
-    def test_cli_svg_generation_runtime_error(self):
-        """Test CLI SVG generation with runtime error."""
+    def test_cli_html_generation_runtime_error(self):
+        """Test CLI HTML generation with runtime error."""
         import sys
         from unittest.mock import MagicMock, patch
 
         from telex.chrome_trace_converter import main
 
         output_folded = "tests/test_files/trace_runtime_error_test.folded"
-        output_svg = "tests/test_files/trace_runtime_error_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_html = "tests/test_files/trace_runtime_error_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -881,14 +887,14 @@ class TestChromeTraceConverter(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
             ]
 
-            # Mock FlameGraph.generate_svg to raise exception
+            # Mock FlameGraph.generate_html to raise exception
             with patch("telex.flamegraph.FlameGraph") as mock_fg_class:
                 mock_fg = MagicMock()
-                mock_fg.generate_svg.side_effect = RuntimeError("Test error")
+                mock_fg.generate_html.side_effect = RuntimeError("Test error")
                 mock_fg_class.return_value = mock_fg
 
                 with self.assertRaises(SystemExit) as cm:
