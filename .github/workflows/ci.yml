@@ -8,6 +8,10 @@ on:
     branches:
       - master
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     name: Code Quality Check
@@ -36,7 +40,9 @@ jobs:
 
   test:
     name: Test on ${{ matrix.os }} - Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
+    # Python 3.8 standalone binaries segfault on ubuntu-26.04 (glibc 2.43+);
+    # keep Linux Python 3.8 on ubuntu-24.04 LTS.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.8' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 30
     needs: lint
     strategy:
