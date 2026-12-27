@@ -17,7 +17,7 @@ try:
 except ImportError:
     # For Python < 3.12, use typing_extensions or create a no-op decorator
     try:
-        from typing_extensions import override  # type: ignore # noqa: UP035
+        from typing_extensions import override  # type: ignore
     except ImportError:
         # If typing_extensions is not available, create a no-op decorator
         def override(func):
@@ -354,7 +354,7 @@ class TeleXApp:
 
         self._filename = filename
         self._log = log
-        self.server: None | HTTPServer = None
+        self.server: HTTPServer | None = None
         formatter = logging.Formatter("%(message)s")
         if self._log and self._filename is None:
             logger = logging.getLogger("http.server")

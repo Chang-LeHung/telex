@@ -14,7 +14,7 @@ try:
     from typing import override
 except ImportError:
     try:
-        from typing_extensions import override  # noqa: UP035
+        from typing_extensions import override
     except ImportError:
 
         def override(func):
@@ -191,16 +191,16 @@ class StackTraceHandler(ArgsHandler):
             width=getattr(args, "width", 1200),
         )
         flamegraph.parse_input()
-        svg = flamegraph.generate_svg()
+        html_content = flamegraph.generate_html()
 
         for file_obj in input_files:
             file_obj.close()
-        with open(args.output, "w") as f:
-            f.write(svg)
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(html_content)
 
         input_display = ", ".join(input_names) if input_names else "<unknown>"
         logger.log_success_panel(
-            f"Generated a flamegraph svg file `{args.output}` from the stack "
+            f"Generated a flamegraph html file `{args.output}` from the stack "
             f"trace file(s) `{input_display}`, "
             f"please check it out via `open {args.output}`"
         )
@@ -368,7 +368,7 @@ def main():
     arguments = merge_config_with_args(arguments)
 
     parser = argparse.ArgumentParser(
-        description="TeleX is a very powerful python profiler and dignostic tool."
+        description="TeleX is a very powerful python profiler and diagnostic tool."
         " Report bugs here https://github.com/Chang-LeHung/telex",
         add_help=False,
         formatter_class=RichHelpFormatter,
@@ -389,15 +389,15 @@ def main():
         "input",
         nargs="*",
         help="Input file(s), if run a python file, it must be ended with .py.",
-        type=argparse.FileType("r"),
+        type=argparse.FileType("r", encoding="utf-8"),
     )
     parser.add_argument(
         "-p",
         "--parse",
         action="store_true",
-        help="Parse stack trace data to generate a flamegraph svg file, "
+        help="Parse stack trace data to generate an interactive HTML flamegraph file, "
         "such as `telex -p result.folded`. Multiple input files are supported, "
-        "TeleX will merge them into a single SVG file.",
+        "TeleX will merge them into a single HTML file.",
     )
     parser.add_argument(
         "-i",
@@ -406,7 +406,7 @@ def main():
         default=8000,
         help="Sampling interval in microseconds (default: 8000, i.e., 8 ms). "
         "The minimum value is 5; if a smaller value is specified, it will be"
-        " set to 5. The larger the value, the higher the overhead. Howerever, if you "
+        " set to 5. The larger the value, the higher the overhead. However, if you "
         "enable debug mode, telex will not check the value.",
     )
     parser.add_argument(
@@ -462,13 +462,16 @@ def main():
         "You should enable --folded-save if using this option.",
     )
     parser.add_argument(
-        "-o", "--output", default="result.svg", help="Output file (default: result.svg)."
+        "-o",
+        "--output",
+        default="result.html",
+        help="Output HTML flamegraph file (default: result.html).",
     )
     parser.add_argument(
         "--width",
         type=_positive_int,
         default=1200,
-        help="SVG width in pixels for generated flamegraphs (default: 1200).",
+        help="Width hint in pixels for generated flamegraphs (default: 1200).",
     )
     add_boolean_argument(
         parser,
@@ -476,7 +479,7 @@ def main():
         default=True,
         help="Merge multiple flamegraph files in multiprocess environment (default: "
         "True). If not merge them, the child flamegraphs and foldeds will be named in "
-        "the format `pid-ppid.svg` and `pid-ppid.folded` respectively. ",
+        "the format `pid-ppid.html` and `pid-ppid.folded` respectively. ",
     )
     parser.add_argument(
         "--mp", action="store_true", help=argparse.SUPPRESS

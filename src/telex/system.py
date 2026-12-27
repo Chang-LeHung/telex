@@ -17,7 +17,7 @@ TITLE: Final = "TeleX System Monitor Flame Graph"
 class TeleXSystem:
     def __init__(self) -> None:
         self.profiling = False
-        self.profiler: None | TelexSysAsyncWorkerSampler = None
+        self.profiler: TelexSysAsyncWorkerSampler | None = None
 
     @staticmethod
     def thread() -> list[dict[str, Any]]:
@@ -84,7 +84,7 @@ class TeleXSystem:
             raise RuntimeError("profiler not started or profiler is None")
         self.profiler.stop()
         if filename is None:
-            filename = f"telex-monitor-{os.getpid()}.svg"
+            filename = f"telex-monitor-{os.getpid()}.html"
         abs_path, folded_filename = self.save(
             filename,
             save_folded=save_folded,
@@ -126,13 +126,15 @@ class TeleXSystem:
             package_path=os.path.dirname(site_path),
             work_dir=os.getcwd(),
             inverted=inverted,
+            interval=self.profiler.sampling_interval,
+            time_mode=self.profiler.time_mode,
         )
         fg.parse_input()
-        svg = fg.generate_svg()
-        with open(filename, "w") as f:
-            f.write(svg)
+        html_content = fg.generate_html()
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(html_content)
         folded_filename = folded_filename or f"{filename}.folded"
         if save_folded:
-            with open(folded_filename, "w") as f:
+            with open(folded_filename, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
         return os.path.abspath(filename), os.path.abspath(folded_filename)

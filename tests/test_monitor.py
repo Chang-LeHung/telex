@@ -11,7 +11,7 @@ from .base import TestBase
 class MonitorSession:
     def __init__(self, port: int = 9000):
         self.port = port
-        self.monitor: None | TeleXMonitor = None
+        self.monitor: TeleXMonitor | None = None
 
     def __enter__(self):
         import time
@@ -320,10 +320,12 @@ class TestMonitor(TestBase):
             self.assertEqual(response.status, 200)
             data = json.loads(response.read().decode())
             self.assertIn("stopped", data["data"])
-            filename = f"telex-monitor-{pid}.svg"
+            filename = f"telex-monitor-{pid}.html"
             self.assertIn(filename, data["data"])
             self.assertIn(filename + ".folded", data["data"])
             os.unlink(filename)
+            if os.path.exists(filename + ".folded"):
+                os.unlink(filename + ".folded")
 
         req = request.Request(
             f"http://127.0.0.1:{port}/profile", headers={"args": "stop -h"}
@@ -394,10 +396,12 @@ class TestMonitor(TestBase):
                 self.assertEqual(response.status, 200)
                 data = json.loads(response.read().decode())
                 self.assertIn("stopped", data["data"])
-                filename = f"telex-monitor-{os.getppid()}.svg"
+                filename = f"telex-monitor-{os.getppid()}.html"
                 self.assertIn(filename, data["data"])
                 self.assertIn(filename + ".folded", data["data"])
                 os.unlink(filename)
+            if os.path.exists(filename + ".folded"):
+                os.unlink(filename + ".folded")
 
             req = request.Request(
                 f"http://127.0.0.1:{port}/profile", headers={"args": "stop -h"}
@@ -485,14 +489,16 @@ class TestMonitor(TestBase):
             self.assertEqual(response.status, 200)
             data = json.loads(response.read().decode())
             self.assertIn("stopped", data["data"])
-            filename = f"telex-monitor-{pid}.svg"
+            filename = f"telex-monitor-{pid}.html"
             self.assertIn(filename, data["data"])
 
-            # Verify the SVG contains inverted orientation metadata
-            with open(filename) as f:
+            # Verify the HTML contains inverted orientation metadata
+            with open(filename, encoding="utf-8") as f:
                 content = f.read()
                 self.assertIn('data-orientation="inverted"', content)
             os.unlink(filename)
+            if os.path.exists(filename + ".folded"):
+                os.unlink(filename + ".folded")
 
         # Shutdown server
         req = request.Request(f"http://127.0.0.1:{port}/shutdown")

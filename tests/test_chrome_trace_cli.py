@@ -99,13 +99,13 @@ class TestChromeTraceCLI(TestBase):
         finally:
             sys.argv = old_argv
 
-    def test_cli_svg_generation(self):
-        """Test CLI with SVG generation."""
+    def test_cli_html_generation(self):
+        """Test CLI with HTML generation."""
         from telex.chrome_trace_converter import main
 
-        output_folded = "tests/test_files/trace_cli_svg_test.folded"
-        output_svg = "tests/test_files/trace_cli_svg_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_folded = "tests/test_files/trace_cli_html_test.folded"
+        output_html = "tests/test_files/trace_cli_html_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -115,23 +115,23 @@ class TestChromeTraceCLI(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
             ]
             main()
 
             self.assertTrue(os.path.exists(output_folded), "Should create folded")
-            self.assertTrue(os.path.exists(output_svg), "Should create SVG")
+            self.assertTrue(os.path.exists(output_html), "Should create HTML")
         finally:
             sys.argv = old_argv
 
-    def test_cli_svg_with_custom_params(self):
-        """Test CLI SVG generation with custom parameters."""
+    def test_cli_html_with_custom_params(self):
+        """Test CLI HTML generation with custom parameters."""
         from telex.chrome_trace_converter import main
 
-        output_folded = "tests/test_files/trace_cli_custom_svg_test.folded"
-        output_svg = "tests/test_files/trace_cli_custom_svg_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_folded = "tests/test_files/trace_cli_custom_html_test.folded"
+        output_html = "tests/test_files/trace_cli_custom_html_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -141,8 +141,8 @@ class TestChromeTraceCLI(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
                 "--title",
                 "Custom Title",
                 "--width",
@@ -157,13 +157,15 @@ class TestChromeTraceCLI(TestBase):
             ]
             main()
 
-            self.assertTrue(os.path.exists(output_svg), "Should create custom SVG")
+            self.assertTrue(os.path.exists(output_html), "Should create custom HTML")
 
-            # Verify custom parameters in SVG
-            with open(output_svg) as f:
-                svg_content = f.read()
-                self.assertIn("Custom Title", svg_content, "Should have custom title")
-                self.assertIn("microseconds", svg_content, "Should have custom countname")
+            # Verify custom parameters in HTML
+            with open(output_html, encoding="utf-8") as f:
+                html_content = f.read()
+                self.assertIn("Custom Title", html_content, "Should have custom title")
+                self.assertIn(
+                    "microseconds", html_content, "Should have custom countname"
+                )
         finally:
             sys.argv = old_argv
 
@@ -204,13 +206,13 @@ class TestChromeTraceCLI(TestBase):
         finally:
             sys.argv = old_argv
 
-    def test_cli_with_all_svg_options(self):
-        """Test CLI with all SVG customization options."""
+    def test_cli_with_all_html_options(self):
+        """Test CLI with all HTML customization options."""
         from telex.chrome_trace_converter import main
 
         output_folded = "tests/test_files/trace_all_options_test.folded"
-        output_svg = "tests/test_files/trace_all_options_test.svg"
-        self.__class__.temp_files.extend([output_folded, output_svg])
+        output_html = "tests/test_files/trace_all_options_test.html"
+        self.__class__.temp_files.extend([output_folded, output_html])
 
         old_argv = sys.argv
 
@@ -220,8 +222,8 @@ class TestChromeTraceCLI(TestBase):
                 str(self.trace_file),
                 "-o",
                 output_folded,
-                "-s",
-                output_svg,
+                "--html",
+                output_html,
                 "--title",
                 "Full Test",
                 "--width",
@@ -244,7 +246,7 @@ class TestChromeTraceCLI(TestBase):
             main()
 
             self.assertTrue(
-                os.path.exists(output_svg), "Should create SVG with all options"
+                os.path.exists(output_html), "Should create HTML with all options"
             )
         finally:
             sys.argv = old_argv

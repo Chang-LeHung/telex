@@ -53,7 +53,7 @@ class TestTeleXConfig(unittest.TestCase):
         mock_home.return_value = Path(self.temp_dir)
         self.config_dir.mkdir(exist_ok=True)
 
-        test_config = {"args": ["--interval", "5000", "--debug", "--output", "test.svg"]}
+        test_config = {"args": ["--interval", "5000", "--debug", "--output", "test.html"]}
 
         with open(self.config_file, "w", encoding="utf-8") as f:
             json.dump(test_config, f)
@@ -101,11 +101,11 @@ class TestTeleXConfig(unittest.TestCase):
         """Test merging config args with command line args."""
         config = TeleXConfig()
         test_config = {"args": ["--debug", "--interval", "5000"]}
-        cmd_args = ["--output", "test.svg"]
+        cmd_args = ["--output", "test.html"]
         result = config.merge_with_args(test_config, cmd_args)
 
         # Should include config args first, then command line args
-        expected = ["--debug", "--interval", "5000", "--output", "test.svg"]
+        expected = ["--debug", "--interval", "5000", "--output", "test.html"]
         self.assertEqual(result, expected)
 
     def test_merge_with_args_command_line_precedence(self):
@@ -158,7 +158,7 @@ class TestTeleXConfig(unittest.TestCase):
                 "--interval",
                 "5000",
                 "--output",
-                "profile.svg",
+                "profile.html",
                 "--no-merge",
             ]
         }
@@ -170,7 +170,7 @@ class TestTeleXConfig(unittest.TestCase):
             "--interval",
             "5000",
             "--output",
-            "profile.svg",
+            "profile.html",
             "--no-merge",
             "script.py",
             "--timeout",
@@ -285,7 +285,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
             interval=5000,
             debug=True,
             full_path=False,
-            output="test.svg",
+            output="test.html",
             ignore_frozen=True,
             merge=False,
         )
@@ -293,7 +293,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         self.assertEqual(config.interval, 5000)
         self.assertTrue(config.debug)
         self.assertFalse(config.full_path)
-        self.assertEqual(config.output, "test.svg")
+        self.assertEqual(config.output, "test.html")
         self.assertTrue(config.ignore_frozen)
         self.assertFalse(config.merge)
 
@@ -317,7 +317,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         self.assertFalse(config.reverse)
         self.assertFalse(config.ignore_frozen)
         self.assertFalse(config.include_telex)
-        self.assertEqual(config.output, "result.svg")
+        self.assertEqual(config.output, "result.html")
         self.assertEqual(config.folded_file, "result.folded")
         self.assertFalse(config.folded_save)
         self.assertTrue(config.merge)
@@ -332,7 +332,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
     def test_init_prohibits_positional_arguments(self):
         """Test that positional arguments are prohibited."""
         with self.assertRaises(TypeError) as context:
-            TeleXSamplerConfig(5000, True, "test.svg")
+            TeleXSamplerConfig(5000, True, "test.html")
 
         error_message = str(context.exception)
         self.assertIn("takes 1 positional argument", error_message)
@@ -349,7 +349,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         args.reverse = True
         args.ignore_frozen = True
         args.include_telex = False
-        args.output = "namespace.svg"
+        args.output = "namespace.html"
         args.folded_file = "namespace.folded"
         args.folded_save = True
         args.merge = False
@@ -373,7 +373,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         self.assertTrue(config.reverse)
         self.assertTrue(config.ignore_frozen)
         self.assertFalse(config.include_telex)
-        self.assertEqual(config.output, "namespace.svg")
+        self.assertEqual(config.output, "namespace.html")
         self.assertEqual(config.folded_file, "namespace.folded")
         self.assertTrue(config.folded_save)
         self.assertFalse(config.merge)
@@ -391,14 +391,14 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         # Only set a few attributes
         args.interval = 7000
         args.debug = True
-        args.output = "minimal.svg"
+        args.output = "minimal.html"
 
         config = TeleXSamplerConfig.from_namespace(args)
 
         # Check set values
         self.assertEqual(config.interval, 7000)
         self.assertTrue(config.debug)
-        self.assertEqual(config.output, "minimal.svg")
+        self.assertEqual(config.output, "minimal.html")
 
         # Check defaults for missing attributes
         self.assertEqual(config.timeout, 10)  # default
@@ -419,7 +419,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         self.assertEqual(config.interval, 8000)
         self.assertEqual(config.timeout, 10)
         self.assertFalse(config.debug)
-        self.assertEqual(config.output, "result.svg")
+        self.assertEqual(config.output, "result.html")
         self.assertFalse(config.inverted)
         self.assertTrue(config.merge)
 
@@ -429,7 +429,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
             interval=5000,  # int
             timeout=15.5,  # float
             debug=True,  # bool
-            output="test.svg",  # str
+            output="test.html",  # str
             cmd=None,  # Optional[str]
             module="test",  # Optional[str] with value
         )
@@ -456,7 +456,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
             ignore_frozen=True,
             include_telex=True,
             # Output configuration
-            output="comprehensive.svg",
+            output="comprehensive.html",
             folded_file="comprehensive.folded",
             folded_save=True,
             # Process handling
@@ -483,7 +483,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
         self.assertFalse(config.reverse)
         self.assertTrue(config.ignore_frozen)
         self.assertTrue(config.include_telex)
-        self.assertEqual(config.output, "comprehensive.svg")
+        self.assertEqual(config.output, "comprehensive.html")
         self.assertEqual(config.folded_file, "comprehensive.folded")
         self.assertTrue(config.folded_save)
         self.assertTrue(config.merge)
@@ -524,7 +524,7 @@ class TestTeleXSamplerConfig(unittest.TestCase):
                 self.reverse = False
                 self.ignore_frozen = False
                 self.include_telex = False
-                self.output = "result.svg"
+                self.output = "result.html"
                 self.folded_file = "result.folded"
                 self.folded_save = False
                 self.merge = True

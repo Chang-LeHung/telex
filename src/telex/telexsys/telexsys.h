@@ -87,7 +87,8 @@ typedef struct SamplerObject {
 
     // filtering options
     PyObject* regex_patterns;  // list of compiled regex patterns
-    char* std_path;            // path to Python executable from sys.executable
+    char* std_path;            // path to Python stdlib from sysconfig
+    char* std_realpath;        // resolved symlink realpath of std_path (if different)
 
     uint32_t flags;
 } SamplerObject;

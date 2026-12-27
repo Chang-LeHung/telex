@@ -30,7 +30,7 @@ class TestProfiler(TestBase):
         profiler = Profiler(
             verbose=False,
             sampling_interval=100,
-            output="custom_test.svg",
+            output="custom_test.html",
             folded_saved=True,
             folded_filename="custom_test.folded",
             width=1600,
@@ -38,7 +38,7 @@ class TestProfiler(TestBase):
             inverted=True,
         )
         self.assertEqual(profiler._sampling_interval, 100)
-        self.assertEqual(profiler._output, "custom_test.svg")
+        self.assertEqual(profiler._output, "custom_test.html")
         self.assertEqual(profiler._width, 1600)
         self.assertTrue(profiler._full_path)
         self.assertTrue(profiler._inverted)
@@ -55,7 +55,7 @@ class TestProfiler(TestBase):
 
     def test_profiler_output_generation(self):
         """Test that profiler generates output files."""
-        output_file = "test_output_generation.svg"
+        output_file = "test_output_generation.html"
         profiler = Profiler(verbose=False, output=output_file)
 
         with profiler:
@@ -65,11 +65,15 @@ class TestProfiler(TestBase):
                 total += i * i
             time.sleep(0.1)
 
-        # Check if file was created
+        # Check if file was created and contains interactive HTML
         self.assertTrue(
             os.path.exists(output_file),
             f"Output file {output_file} was not created",
         )
+        with open(output_file, encoding="utf-8") as f:
+            content = f.read()
+        self.assertIn("<!DOCTYPE html>", content)
+        self.assertIn("telex-profile-data", content)
 
         # Clean up
         if os.path.exists(output_file):
@@ -77,7 +81,7 @@ class TestProfiler(TestBase):
 
     def test_profiler_folded_output(self):
         """Test that profiler can save folded stack trace."""
-        output_file = "test_folded.svg"
+        output_file = "test_folded.html"
         folded_file = "test_folded.folded"
 
         profiler = Profiler(
@@ -96,7 +100,7 @@ class TestProfiler(TestBase):
         # Check if both files were created
         self.assertTrue(
             os.path.exists(output_file),
-            f"SVG file {output_file} was not created",
+            f"HTML file {output_file} was not created",
         )
         self.assertTrue(
             os.path.exists(folded_file),
@@ -110,7 +114,7 @@ class TestProfiler(TestBase):
 
     def test_profiler_context_manager_multiple_uses(self):
         """Test context manager rejects reuse after completion."""
-        profiler = Profiler(verbose=False, output="test_multiple_context.svg")
+        profiler = Profiler(verbose=False, output="test_multiple_context.html")
 
         # First use should work
         with profiler:
@@ -135,12 +139,12 @@ class TestProfiler(TestBase):
         self.assertEqual(profiler.state, ProfilerState.FINISHED)
 
         # Clean up
-        if os.path.exists("test_multiple_context.svg"):
-            os.unlink("test_multiple_context.svg")
+        if os.path.exists("test_multiple_context.html"):
+            os.unlink("test_multiple_context.html")
 
     def test_profiler_with_actual_computation(self):
         """Test profiler with actual computation to ensure sampling works."""
-        output_file = "test_computation.svg"
+        output_file = "test_computation.html"
         profiler = Profiler(verbose=False, output=output_file, sampling_interval=10)
 
         def fibonacci(n):
@@ -173,7 +177,7 @@ class TestProfileDecorator(TestBase):
     def test_profile_decorator_basic(self):
         """Test basic profile decorator usage."""
 
-        @profile(verbose=False, file="test_decorator_basic.svg")
+        @profile(verbose=False, file="test_decorator_basic.html")
         def simple_function():
             total = 0
             for i in range(100):
@@ -189,8 +193,8 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(simple_function.sampler.state, ProfilerState.FINISHED)
 
         # Clean up
-        if os.path.exists("test_decorator_basic.svg"):
-            os.unlink("test_decorator_basic.svg")
+        if os.path.exists("test_decorator_basic.html"):
+            os.unlink("test_decorator_basic.html")
 
     def test_profile_decorator_without_params(self):
         """Test profile decorator without parameters."""
@@ -204,13 +208,13 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(hasattr(simple_function, "sampler"))
 
         # Clean up default output
-        if os.path.exists("result.svg"):
-            os.unlink("result.svg")
+        if os.path.exists("result.html"):
+            os.unlink("result.html")
 
     def test_profile_decorator_with_args_kwargs(self):
         """Test profile decorator on function with arguments."""
 
-        @profile(verbose=False, file="test_decorator_args.svg", time="wall")
+        @profile(verbose=False, file="test_decorator_args.html", time="wall")
         def add_numbers(a, b, multiplier=1):
             time.sleep(0.05)
             return (a + b) * multiplier
@@ -219,13 +223,13 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(result, 16)
 
         # Clean up
-        if os.path.exists("test_decorator_args.svg"):
-            os.unlink("test_decorator_args.svg")
+        if os.path.exists("test_decorator_args.html"):
+            os.unlink("test_decorator_args.html")
 
     def test_profile_decorator_multiple_calls(self):
         """Test that profiler stays in FINISHED after first call."""
 
-        @profile(verbose=False, file="test_decorator_multi.svg")
+        @profile(verbose=False, file="test_decorator_multi.html")
         def counter(n):
             total = 0
             for i in range(n):
@@ -248,15 +252,15 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(counter.sampler.state, ProfilerState.FINISHED)
 
         # Clean up
-        if os.path.exists("test_decorator_multi.svg"):
-            os.unlink("test_decorator_multi.svg")
+        if os.path.exists("test_decorator_multi.html"):
+            os.unlink("test_decorator_multi.html")
 
     def test_profile_decorator_custom_settings(self):
         """Test profile decorator with custom settings."""
 
         @profile(
             verbose=False,
-            file="test_decorator_custom.svg",
+            file="test_decorator_custom.html",
             sampling_interval=20,
             width=1800,
             inverted=True,
@@ -279,13 +283,13 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(sampler._inverted)
 
         # Clean up
-        if os.path.exists("test_decorator_custom.svg"):
-            os.unlink("test_decorator_custom.svg")
+        if os.path.exists("test_decorator_custom.html"):
+            os.unlink("test_decorator_custom.html")
 
     def test_profile_decorator_with_exception(self):
         """Test profile decorator when function raises exception."""
 
-        @profile(verbose=False, file="test_decorator_exception.svg")
+        @profile(verbose=False, file="test_decorator_exception.html")
         def failing_function():
             raise ValueError("Intentional error for testing")
 
@@ -298,13 +302,13 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(failing_function.sampler.state, ProfilerState.FINISHED)
 
         # Clean up
-        if os.path.exists("test_decorator_exception.svg"):
-            os.unlink("test_decorator_exception.svg")
+        if os.path.exists("test_decorator_exception.html"):
+            os.unlink("test_decorator_exception.html")
 
     def test_profile_decorator_with_return_value(self):
         """Test that decorator preserves function return values."""
 
-        @profile(verbose=False, file="test_decorator_return.svg")
+        @profile(verbose=False, file="test_decorator_return.html")
         def return_dict():
             return {"key": "value", "number": 42}
 
@@ -314,13 +318,13 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(result["number"], 42)
 
         # Clean up
-        if os.path.exists("test_decorator_return.svg"):
-            os.unlink("test_decorator_return.svg")
+        if os.path.exists("test_decorator_return.html"):
+            os.unlink("test_decorator_return.html")
 
     def test_profile_decorator_preserves_function_metadata(self):
         """Test that decorator preserves function name and docstring."""
 
-        @profile(verbose=False, file="test_decorator_metadata.svg")
+        @profile(verbose=False, file="test_decorator_metadata.html")
         def documented_function():
             """This is a test function with documentation."""
             return "success"
@@ -334,14 +338,14 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(result, "success")
 
         # Clean up
-        if os.path.exists("test_decorator_metadata.svg"):
-            os.unlink("test_decorator_metadata.svg")
+        if os.path.exists("test_decorator_metadata.html"):
+            os.unlink("test_decorator_metadata.html")
 
     def test_profile_decorator_with_class_method(self):
         """Test profile decorator on class methods."""
 
         class Calculator:
-            @profile(verbose=False, file="test_decorator_method.svg")
+            @profile(verbose=False, file="test_decorator_method.html")
             def multiply(self, a, b):
                 return a * b
 
@@ -353,17 +357,17 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(hasattr(Calculator.multiply, "sampler"))
 
         # Clean up
-        if os.path.exists("test_decorator_method.svg"):
-            os.unlink("test_decorator_method.svg")
+        if os.path.exists("test_decorator_method.html"):
+            os.unlink("test_decorator_method.html")
 
     def test_profile_decorator_all_timer_modes(self):
         """Test profile decorator with different timer modes."""
 
-        @profile(verbose=False, file="test_timer_cpu.svg", time="cpu")
+        @profile(verbose=False, file="test_timer_cpu.html", time="cpu")
         def cpu_intensive():
             return sum(i * i for i in range(1000))
 
-        @profile(verbose=False, file="test_timer_wall.svg", time="wall")
+        @profile(verbose=False, file="test_timer_wall.html", time="wall")
         def wall_time():
             time.sleep(0.05)
             return "done"
@@ -377,7 +381,7 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(wall_time.sampler._time, "wall")
 
         # Clean up
-        for f in ["test_timer_cpu.svg", "test_timer_wall.svg"]:
+        for f in ["test_timer_cpu.html", "test_timer_wall.html"]:
             if os.path.exists(f):
                 os.unlink(f)
 
@@ -386,7 +390,7 @@ class TestProfileDecorator(TestBase):
 
         @profile(
             verbose=False,
-            file="test_focus_enabled.svg",
+            file="test_focus_enabled.html",
             focus_mode=True,
         )
         def with_focus():
@@ -397,15 +401,15 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(with_focus.sampler._focus_mode)
 
         # Clean up
-        if os.path.exists("test_focus_enabled.svg"):
-            os.unlink("test_focus_enabled.svg")
+        if os.path.exists("test_focus_enabled.html"):
+            os.unlink("test_focus_enabled.html")
 
     def test_profile_decorator_with_tree_mode(self):
         """Test profile decorator with tree_mode enabled."""
 
         @profile(
             verbose=False,
-            file="test_tree_mode.svg",
+            file="test_tree_mode.html",
             tree_mode=True,
         )
         def tree_function():
@@ -419,15 +423,15 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(tree_function.sampler._tree_mode)
 
         # Clean up
-        if os.path.exists("test_tree_mode.svg"):
-            os.unlink("test_tree_mode.svg")
+        if os.path.exists("test_tree_mode.html"):
+            os.unlink("test_tree_mode.html")
 
     def test_profile_decorator_with_full_path(self):
         """Test profile decorator with full_path option."""
 
         @profile(
             verbose=False,
-            file="test_full_path.svg",
+            file="test_full_path.html",
             full_path=True,
         )
         def full_path_function():
@@ -438,15 +442,15 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(full_path_function.sampler._full_path)
 
         # Clean up
-        if os.path.exists("test_full_path.svg"):
-            os.unlink("test_full_path.svg")
+        if os.path.exists("test_full_path.html"):
+            os.unlink("test_full_path.html")
 
     def test_profile_decorator_with_debug_mode(self):
         """Test profile decorator with debug mode."""
 
         @profile(
             verbose=False,
-            file="test_debug.svg",
+            file="test_debug.html",
             debug=True,
         )
         def debug_function():
@@ -457,15 +461,15 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(debug_function.sampler._debug)
 
         # Clean up
-        if os.path.exists("test_debug.svg"):
-            os.unlink("test_debug.svg")
+        if os.path.exists("test_debug.html"):
+            os.unlink("test_debug.html")
 
     def test_profile_decorator_with_ignore_frozen(self):
         """Test profile decorator with ignore_frozen option."""
 
         @profile(
             verbose=False,
-            file="test_ignore_frozen.svg",
+            file="test_ignore_frozen.html",
             ignore_frozen=True,
         )
         def ignore_frozen_function():
@@ -476,13 +480,13 @@ class TestProfileDecorator(TestBase):
         self.assertTrue(ignore_frozen_function.sampler._ignore_frozen)
 
         # Clean up
-        if os.path.exists("test_ignore_frozen.svg"):
-            os.unlink("test_ignore_frozen.svg")
+        if os.path.exists("test_ignore_frozen.html"):
+            os.unlink("test_ignore_frozen.html")
 
     def test_profile_decorator_recursive_function(self):
         """Test profile decorator on recursive functions."""
 
-        @profile(verbose=False, file="test_recursive.svg")
+        @profile(verbose=False, file="test_recursive.html")
         def factorial(n):
             if n <= 1:
                 return 1
@@ -492,13 +496,13 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(result, 120)
 
         # Clean up
-        if os.path.exists("test_recursive.svg"):
-            os.unlink("test_recursive.svg")
+        if os.path.exists("test_recursive.html"):
+            os.unlink("test_recursive.html")
 
     def test_profile_decorator_generator_function(self):
         """Test profile decorator on generator functions."""
 
-        @profile(verbose=False, file="test_generator.svg")
+        @profile(verbose=False, file="test_generator.html")
         def generate_numbers():
             for i in range(10):
                 yield i * 2
@@ -507,22 +511,22 @@ class TestProfileDecorator(TestBase):
         self.assertEqual(result, [0, 2, 4, 6, 8, 10, 12, 14, 16, 18])
 
         # Clean up
-        if os.path.exists("test_generator.svg"):
-            os.unlink("test_generator.svg")
+        if os.path.exists("test_generator.html"):
+            os.unlink("test_generator.html")
 
     def test_profile_decorator_with_lambda(self):
         """Test that profile decorator works with named lambda."""
 
         # Note: Direct lambda decoration is unusual but should work
-        profiled_lambda = profile(verbose=False, file="test_lambda.svg")(lambda x: x * x)
+        profiled_lambda = profile(verbose=False, file="test_lambda.html")(lambda x: x * x)
 
         result = profiled_lambda(7)
         self.assertEqual(result, 49)
         self.assertTrue(hasattr(profiled_lambda, "sampler"))
 
         # Clean up
-        if os.path.exists("test_lambda.svg"):
-            os.unlink("test_lambda.svg")
+        if os.path.exists("test_lambda.html"):
+            os.unlink("test_lambda.html")
 
 
 class TestProfilerAdvanced(TestBase):
@@ -536,7 +540,7 @@ class TestProfilerAdvanced(TestBase):
 
     def test_profiler_pause_resume_functionality(self):
         """Test that pause and resume actually affect profiling."""
-        output_file = "test_pause_resume_func.svg"
+        output_file = "test_pause_resume_func.html"
         profiler = Profiler(verbose=False, output=output_file, sampling_interval=10)
 
         profiler.start()
@@ -571,7 +575,7 @@ class TestProfilerAdvanced(TestBase):
 
     def test_profiler_nested_context(self):
         """Test nested context manager usage."""
-        output_file = "test_nested_context.svg"
+        output_file = "test_nested_context.html"
         profiler = Profiler(verbose=False, output=output_file)
 
         with profiler:
@@ -596,7 +600,7 @@ class TestProfilerAdvanced(TestBase):
         # Test CPU timer
         profiler_cpu = Profiler(
             verbose=False,
-            output="test_cpu_timer.svg",
+            output="test_cpu_timer.html",
             time="cpu",
             sampling_interval=50,
         )
@@ -607,12 +611,12 @@ class TestProfilerAdvanced(TestBase):
             for i in range(10000):
                 total += i * i
 
-        self.assertTrue(os.path.exists("test_cpu_timer.svg"))
+        self.assertTrue(os.path.exists("test_cpu_timer.html"))
 
         # Test wall timer
         profiler_wall = Profiler(
             verbose=False,
-            output="test_wall_timer.svg",
+            output="test_wall_timer.html",
             time="wall",
             sampling_interval=50,
         )
@@ -622,10 +626,10 @@ class TestProfilerAdvanced(TestBase):
             time.sleep(0.1)
             total = sum(range(1000))
 
-        self.assertTrue(os.path.exists("test_wall_timer.svg"))
+        self.assertTrue(os.path.exists("test_wall_timer.html"))
 
         # Clean up
-        for file in ["test_cpu_timer.svg", "test_wall_timer.svg"]:
+        for file in ["test_cpu_timer.html", "test_wall_timer.html"]:
             if os.path.exists(file):
                 os.unlink(file)
 
@@ -633,7 +637,7 @@ class TestProfilerAdvanced(TestBase):
         """Test focus mode configuration."""
         profiler = Profiler(
             verbose=False,
-            output="test_focus_mode.svg",
+            output="test_focus_mode.html",
             focus_mode=True,
         )
 
@@ -645,41 +649,41 @@ class TestProfilerAdvanced(TestBase):
             time.sleep(0.05)
 
         # Clean up
-        if os.path.exists("test_focus_mode.svg"):
-            os.unlink("test_focus_mode.svg")
+        if os.path.exists("test_focus_mode.html"):
+            os.unlink("test_focus_mode.html")
 
     def tearDown(self):
         """Clean up any generated test files."""
         test_files = [
-            "test_output_generation.svg",
-            "test_folded.svg",
+            "test_output_generation.html",
+            "test_folded.html",
             "test_folded.folded",
-            "test_multiple_context.svg",
-            "test_computation.svg",
-            "test_decorator_basic.svg",
-            "test_decorator_args.svg",
-            "test_decorator_multi.svg",
-            "test_decorator_custom.svg",
-            "test_decorator_exception.svg",
-            "test_decorator_return.svg",
-            "test_decorator_metadata.svg",
-            "test_decorator_method.svg",
-            "test_timer_cpu.svg",
-            "test_timer_wall.svg",
-            "test_focus_enabled.svg",
-            "test_tree_mode.svg",
-            "test_full_path.svg",
-            "test_debug.svg",
-            "test_ignore_frozen.svg",
-            "test_recursive.svg",
-            "test_generator.svg",
-            "test_lambda.svg",
-            "test_pause_resume_func.svg",
-            "test_nested_context.svg",
-            "test_cpu_timer.svg",
-            "test_wall_timer.svg",
-            "test_focus_mode.svg",
-            "result.svg",  # Default output
+            "test_multiple_context.html",
+            "test_computation.html",
+            "test_decorator_basic.html",
+            "test_decorator_args.html",
+            "test_decorator_multi.html",
+            "test_decorator_custom.html",
+            "test_decorator_exception.html",
+            "test_decorator_return.html",
+            "test_decorator_metadata.html",
+            "test_decorator_method.html",
+            "test_timer_cpu.html",
+            "test_timer_wall.html",
+            "test_focus_enabled.html",
+            "test_tree_mode.html",
+            "test_full_path.html",
+            "test_debug.html",
+            "test_ignore_frozen.html",
+            "test_recursive.html",
+            "test_generator.html",
+            "test_lambda.html",
+            "test_pause_resume_func.html",
+            "test_nested_context.html",
+            "test_cpu_timer.html",
+            "test_wall_timer.html",
+            "test_focus_mode.html",
+            "result.html",  # Default output
         ]
         for filename in test_files:
             if os.path.exists(filename):
@@ -742,7 +746,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_multiple_start_stop_cycles(self):
         """Test that stop is terminal and cannot restart."""
-        profiler = Profiler(verbose=False, output="test_cycle.svg")
+        profiler = Profiler(verbose=False, output="test_cycle.html")
 
         # First cycle
         profiler.start()
@@ -809,7 +813,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_context_manager_state_transitions(self):
         """Test that context manager properly handles state transitions."""
-        profiler = Profiler(verbose=False, output="test_context.svg")
+        profiler = Profiler(verbose=False, output="test_context.html")
         self.assertEqual(profiler.state, ProfilerState.INITIALIZED)
 
         with profiler:
@@ -845,7 +849,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_with_statement_basic(self):
         """Test basic with statement usage transitions to FINISHED."""
-        profiler = Profiler(verbose=False, output="test_with_basic.svg")
+        profiler = Profiler(verbose=False, output="test_with_basic.html")
         self.assertEqual(profiler.state, ProfilerState.INITIALIZED)
 
         with profiler:
@@ -856,7 +860,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_stop_is_terminal_no_restart(self):
         """Test that stop() is terminal and cannot restart."""
-        profiler = Profiler(verbose=False, output="test_terminal.svg")
+        profiler = Profiler(verbose=False, output="test_terminal.html")
 
         # First start/stop
         profiler.start()
@@ -872,7 +876,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_explicit_stop_goes_to_finished(self):
         """Test that explicit stop() call transitions to FINISHED."""
-        profiler = Profiler(verbose=False, output="test_explicit.svg")
+        profiler = Profiler(verbose=False, output="test_explicit.html")
         self.assertEqual(profiler.state, ProfilerState.INITIALIZED)
 
         profiler.start()
@@ -884,7 +888,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_stop_from_paused_goes_to_finished(self):
         """Test that stop() from PAUSED state goes to FINISHED."""
-        profiler = Profiler(verbose=False, output="test_paused_stop.svg")
+        profiler = Profiler(verbose=False, output="test_paused_stop.html")
 
         profiler.start()
         self.assertEqual(profiler.state, ProfilerState.STARTED)
@@ -897,7 +901,7 @@ class TestProfilerStateMachine(TestBase):
 
     def test_pause_resume_then_stop(self):
         """Test pause/resume functionality followed by stop."""
-        profiler = Profiler(verbose=False, output="test_pause_resume_stop.svg")
+        profiler = Profiler(verbose=False, output="test_pause_resume_stop.html")
 
         profiler.start()
         self.assertEqual(profiler.state, ProfilerState.STARTED)
@@ -920,13 +924,13 @@ class TestProfilerStateMachine(TestBase):
 
         # Remove test files if they exist
         test_files = [
-            "test_cycle.svg",
-            "test_context.svg",
-            "test_with_basic.svg",
-            "test_terminal.svg",
-            "test_explicit.svg",
-            "test_paused_stop.svg",
-            "test_pause_resume_stop.svg",
+            "test_cycle.html",
+            "test_context.html",
+            "test_with_basic.html",
+            "test_terminal.html",
+            "test_explicit.html",
+            "test_paused_stop.html",
+            "test_pause_resume_stop.html",
         ]
         for filename in test_files:
             if os.path.exists(filename):

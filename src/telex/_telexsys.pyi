@@ -142,7 +142,7 @@ class Sampler:
     def __init__(self) -> None:
         # sampling interval in microseconds
         self.sampling_interval = 10_000  # 10ms
-        self.sampling_thread: None | Thread
+        self.sampling_thread: Thread | None
         self.sampler_life_time: int
         self.acc_sampling_time: int
         self.sampling_times: int

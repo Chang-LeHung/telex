@@ -8,6 +8,10 @@ on:
     branches:
       - master
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     name: Code Quality Check
@@ -36,7 +40,9 @@ jobs:
 
   test:
     name: Test on ${{ matrix.os }} - Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os }}
+    # Python 3.8 standalone binaries segfault on ubuntu-26.04 (glibc 2.43+);
+    # keep Linux Python 3.8 on ubuntu-24.04 LTS.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.8' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 30
     needs: lint
     strategy:
@@ -55,16 +61,32 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Set up Python 3.8 (Linux native build)
+        if: runner.os == 'Linux' && matrix.python-version == '3.8'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+
+      - name: Prefer native Python 3.8 on Linux
+        if: runner.os == 'Linux' && matrix.python-version == '3.8'
+        run: echo "UV_PYTHON_PREFERENCE=only-system" >> "$GITHUB_ENV"
+
       - name: Set up uv and Python ${{ matrix.python-version }}
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ (runner.os == 'Linux' && matrix.python-version == '3.8') && '' || matrix.python-version }}
 
-      - name: Sync dependencies and build extensions
-        run: |
-          uv sync --frozen --all-extras
-          uv build
+      - name: Sync dependencies (Python 3.8 without PyTorch)
+        if: matrix.python-version == '3.8'
+        run: uv sync --frozen --extra jupyter
+
+      - name: Sync dependencies
+        if: matrix.python-version != '3.8'
+        run: uv sync --frozen --all-extras
+
+      - name: Build distributions
+        run: uv build
 
       - name: Run tests with retry (Attempt 1) - Unix
         if: runner.os != 'Windows'

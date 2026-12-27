@@ -174,19 +174,19 @@ class TestCommand(CommandTemplate):
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
                 "test_files/test_fib.py",
-                ["3524578", "saved the profiling data to the svg file"],
-                options=["-o", svg_file],
+                ["3524578", "saved the profiling data to the html file"],
+                options=["-o", html_file],
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     @unittest.skipIf(sys.platform == "win32", "fork not supported on Windows")
     def test_fib_fork(self):
@@ -208,8 +208,8 @@ class TestCommand(CommandTemplate):
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
@@ -224,11 +224,11 @@ class TestCommand(CommandTemplate):
                     "--tree-mode",
                     "--no-merge",
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 stdout_check_list=[
                     "hello bob",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                     "TeleXSampler Metrics",
                     "Accumulated Sampling Time",
                     "TeleX Sampler Start Time",
@@ -238,8 +238,8 @@ class TestCommand(CommandTemplate):
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_help(self):
         expected = [
@@ -300,10 +300,10 @@ class TestCommand(CommandTemplate):
         import tempfile
 
         # Create unique output files for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f1:
-            svg_file1 = f1.name
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f2:
-            svg_file2 = f2.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f1:
+            html_file1 = f1.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f2:
+            html_file2 = f2.name
 
         try:
             # Test short interval option
@@ -314,11 +314,11 @@ class TestCommand(CommandTemplate):
                     "-i",
                     "1000",
                     "-o",
-                    svg_file1,
+                    html_file1,
                 ],
                 stdout_check_list=[
                     "Test with -i",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
             )
 
@@ -330,18 +330,18 @@ class TestCommand(CommandTemplate):
                     "--interval",
                     "1000",
                     "-o",
-                    svg_file2,
+                    html_file2,
                 ],
                 stdout_check_list=[
                     "Test with --interval",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
             )
         finally:
             # Clean up the temporary files
-            for svg_file in [svg_file1, svg_file2]:
-                if os.path.exists(svg_file):
-                    os.unlink(svg_file)
+            for html_file in [html_file1, html_file2]:
+                if os.path.exists(html_file):
+                    os.unlink(html_file)
 
     def test_run_site(self):
         self.run_command(
@@ -398,9 +398,9 @@ class TestCommand(CommandTemplate):
 
     @unittest.skipIf(sys.platform == "win32", "fork not supported on Windows")
     def test_fork_multiple_child_process(self):
-        svg_fd, svg_path = tempfile.mkstemp(suffix=".svg")
+        html_fd, html_path = tempfile.mkstemp(suffix=".html")
         folded_fd, folded_path = tempfile.mkstemp(suffix=".folded")
-        os.close(svg_fd)
+        os.close(html_fd)
         os.close(folded_fd)
         try:
             self.run_filename(
@@ -412,7 +412,7 @@ class TestCommand(CommandTemplate):
                     "--folded-file",
                     folded_path,
                     "-o",
-                    svg_path,
+                    html_path,
                 ],
             )
 
@@ -425,8 +425,8 @@ class TestCommand(CommandTemplate):
         finally:
             if os.path.exists(folded_path):
                 os.unlink(folded_path)
-            if os.path.exists(svg_path):
-                os.unlink(svg_path)
+            if os.path.exists(html_path):
+                os.unlink(html_path)
 
     @unittest.skipIf(sys.platform == "win32", "fork not supported on Windows")
     def test_fork_multiple_child_process_no_merge(self):
@@ -481,7 +481,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
             options=[f"{f.name}", "--parse", "--debug"],
         )
         os.unlink(f.name)
-        os.unlink("result.svg")
+        os.unlink("result.html")
 
     def test_error(self):
         self.run_command(
@@ -529,8 +529,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
@@ -542,12 +542,12 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "Threading task completed",
                     "All tasks completed!",
                 ],
-                options=["--focus-mode", "--interval", "100", "--debug", "-o", svg_file],
+                options=["--focus-mode", "--interval", "100", "--debug", "-o", html_file],
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_regex_patterns_single(self):
         """Test --regex-patterns with a single pattern"""
@@ -555,8 +555,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
@@ -575,14 +575,14 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "1000",  # Much larger interval to reduce signal conflicts
                     "--debug",
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 timeout=60,  # Add significant timeout
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_regex_patterns_multiple(self):
         """Test --regex-patterns with multiple patterns"""
@@ -590,8 +590,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
@@ -602,7 +602,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "IO task result:",
                     "Threading task completed",
                     "All tasks completed!",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
                 options=[
                     "--regex-patterns",
@@ -613,14 +613,14 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "500",  # Significantly increase interval
                     "--debug",
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 timeout=45,  # Increase timeout
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_focus_mode_with_regex_patterns(self):
         """Test combining --focus-mode with --regex-patterns"""
@@ -628,8 +628,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
@@ -640,7 +640,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "IO task result:",
                     "Threading task completed",
                     "All tasks completed!",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
                 options=[
                     "--focus-mode",
@@ -650,14 +650,14 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "1000",  # Much larger interval to reduce signal conflicts
                     "--debug",
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 timeout=60,  # Significantly increase timeout
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_focus_mode_folded_output(self):
         """Test --focus-mode with folded output to verify filtering works"""
@@ -665,8 +665,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import tempfile
 
         # Create unique output files for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f1:
-            svg_file = f1.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f1:
+            html_file = f1.name
         with tempfile.NamedTemporaryFile(suffix=".folded", delete=False) as f2:
             folded_file = f2.name
 
@@ -687,7 +687,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "100",
                     "--debug",
                     "-o",
-                    svg_file,
+                    html_file,
                     "--folded-file",
                     folded_file,
                 ],
@@ -709,7 +709,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
             self.assertNotRegex(folded_content, threading_pattern)
         finally:
             # Clean up the temporary files
-            for temp_file in [svg_file, folded_file]:
+            for temp_file in [html_file, folded_file]:
                 if os.path.exists(temp_file):
                     os.unlink(temp_file)
 
@@ -719,8 +719,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import tempfile
 
         # Create unique output file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_filename(
@@ -731,7 +731,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "IO task result:",
                     "Threading task completed",
                     "All tasks completed!",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
                 options=[
                     "--regex-patterns",
@@ -740,14 +740,14 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "1000",  # Much larger interval to reduce signal conflicts
                     "--debug",
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 timeout=60,  # Add significant timeout
             )
         finally:
             # Clean up the temporary file
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_regex_patterns_multithread_fib_only(self):
         """Test --regex-patterns 'fib' with multiple threads to ensure only
@@ -761,9 +761,9 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         ) as temp_file:
             temp_filename = temp_file.name
 
-        # Create a temporary SVG file for this test
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as svg_file:
-            svg_filename = svg_file.name
+        # Create a temporary HTML file for this test
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as html_file:
+            html_filename = html_file.name
 
         try:
             self.run_filename(
@@ -771,7 +771,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                 stdout_check_list=[
                     "Main thread fib\\(30\\) = 832040",
                     "All threads completed",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
                 options=[
                     "--regex-patterns",
@@ -783,7 +783,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "--folded-file",
                     temp_filename,
                     "-o",
-                    svg_filename,
+                    html_filename,
                 ],
                 timeout=90,  # Even longer timeout
             )
@@ -812,8 +812,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
             # Clean up the temporary files
             if os.path.exists(temp_filename):
                 os.unlink(temp_filename)
-            if os.path.exists(svg_filename):
-                os.unlink(svg_filename)
+            if os.path.exists(html_filename):
+                os.unlink(html_filename)
 
 
 class TestEnvironment(TestBase):
@@ -864,41 +864,40 @@ class TestFlameGraph(TestBase):
         self.assertEqual(str(node), "test (0)")
         self.assertEqual(repr(node), "test (0)")
 
-    def test_flamegraph_svg_caching(self):
-        """Test that generate_svg() caches results and only executes once"""
+    def test_flamegraph_html_caching(self):
+        """Test that generate_html() caches results and only executes once."""
         from telex.flamegraph import FlameGraph
 
-        # Sample stack trace data
         test_lines = ["main;func_a;func_b 10", "main;func_a;func_c 5", "main;func_d 3"]
 
         flamegraph = FlameGraph(test_lines)
         flamegraph.parse_input()
 
         # Verify initial state
-        self.assertFalse(flamegraph._svg_generated)
-        self.assertEqual(flamegraph._cached_svg, "")
+        self.assertFalse(flamegraph._html_generated)
+        self.assertEqual(flamegraph._cached_html, "")
 
-        # First call should generate SVG
-        svg1 = flamegraph.generate_svg()
-        self.assertTrue(flamegraph._svg_generated)
-        self.assertEqual(flamegraph._cached_svg, svg1)
-        self.assertIn("main", svg1)  # Verify SVG contains expected content
-        self.assertIn("func_a", svg1)
+        # First call should generate HTML
+        html1 = flamegraph.generate_html()
+        self.assertTrue(flamegraph._html_generated)
+        self.assertEqual(flamegraph._cached_html, html1)
+        self.assertIn("main", html1)
+        self.assertIn("func_a", html1)
 
-        # Second call should return cached result
-        svg2 = flamegraph.generate_svg()
-        self.assertEqual(svg1, svg2)  # Should be identical
+        # Subsequent calls should return cached result
+        html2 = flamegraph.generate_html()
+        self.assertEqual(html1, html2)
+        html3 = flamegraph.generate_html()
+        self.assertEqual(html1, html3)
 
-        # Third call should also return cached result
-        svg3 = flamegraph.generate_svg()
-        self.assertEqual(svg1, svg3)  # Should still be identical
-
-        # Verify the SVG is valid (contains expected SVG structure)
-        self.assertIn('<?xml version="1.0"', svg1)
-        self.assertIn("<svg", svg1)
-        self.assertIn("</svg>", svg1)
+        # Verify HTML document structure
+        self.assertIn("<!DOCTYPE html>", html1)
+        self.assertIn('<script id="telex-profile-data" type="application/json">', html1)
+        self.assertIn("</html>", html1)
 
     def test_flamegraph_inverted_orientation(self):
+        import json
+
         from telex.flamegraph import FlameGraph
 
         test_lines = [
@@ -909,36 +908,169 @@ class TestFlameGraph(TestBase):
 
         standard = FlameGraph(test_lines)
         standard.parse_input()
-        standard_svg = standard.generate_svg()
+        standard_html = standard.generate_html()
 
         inverted = FlameGraph(test_lines, inverted=True)
         inverted.parse_input()
-        inverted_svg = inverted.generate_svg()
+        inverted_html = inverted.generate_html()
 
-        self.assertIn('data-orientation="standard"', standard_svg)
-        self.assertIn('data-orientation="inverted"', inverted_svg)
+        self.assertIn('data-orientation="standard"', standard_html)
+        self.assertIn('data-orientation="inverted"', inverted_html)
 
-        rect_pattern = re.compile(
-            r'<rect x="[^"]+" y="([^"]+)" width="([^"]+)" height="[^"]+" '
-            r'fill="[^"]+" rx="2" ry="2"'
+        # Verify embedded JSON reflects orientation and accurate totals
+        pattern = re.compile(
+            r'<script id="telex-profile-data" type="application/json">(.*?)</script>',
+            re.DOTALL,
+        )
+        std_match = pattern.search(standard_html)
+        inv_match = pattern.search(inverted_html)
+        self.assertIsNotNone(std_match)
+        self.assertIsNotNone(inv_match)
+        assert std_match is not None and inv_match is not None
+
+        std_data = json.loads(std_match.group(1))
+        inv_data = json.loads(inv_match.group(1))
+        self.assertFalse(std_data["meta"]["inverted"])
+        self.assertTrue(inv_data["meta"]["inverted"])
+        self.assertEqual(std_data["meta"]["total_samples"], 18)
+        self.assertEqual(inv_data["meta"]["total_samples"], 18)
+
+    def test_flamegraph_v2_data_format_and_classification(self):
+        from telex.flamegraph import FlameGraph
+
+        lines = [
+            "Process(root, pid=100);MainThread;app/main.py:run:10;app/worker.py:compute:42 20",  # noqa: E501
+            "Process(root, pid=100);MainThread;/usr/lib/python3.12/json/decoder.py:decode:55 5",  # noqa: E501
+            "Process(root, pid=100);MainThread;<frozen importlib._bootstrap>:_find_and_load:1349 3",  # noqa: E501
+            "Process(root, pid=100);MainThread;site-packages/numpy/core.py:dot:8 12",
+            "Process(root, pid=100);MainThread;src/telex/environment.py:save:12 2",
+        ]
+        fg = FlameGraph(lines, interval=4000, time_mode="cpu")
+        fg.parse_input()
+        data = fg.to_dict()
+
+        self.assertEqual(data["version"], FlameGraph.SCHEMA_VERSION)
+        self.assertEqual(data["meta"]["total_samples"], 42)
+        self.assertEqual(data["meta"]["interval_us"], 4000)
+        self.assertEqual(data["meta"]["time_mode"], "cpu")
+
+        by_raw = {f["raw"]: f for f in data["frames"]}
+        self.assertEqual(by_raw["Process(root, pid=100)"]["cat"], "process")
+        self.assertEqual(by_raw["MainThread"]["cat"], "thread")
+        self.assertEqual(by_raw["app/worker.py:compute:42"]["cat"], "user")
+        self.assertEqual(by_raw["app/worker.py:compute:42"]["func"], "compute")
+        self.assertEqual(by_raw["app/worker.py:compute:42"]["line"], 42)
+        self.assertEqual(
+            by_raw["/usr/lib/python3.12/json/decoder.py:decode:55"]["cat"], "stdlib"
+        )
+        self.assertEqual(
+            by_raw["<frozen importlib._bootstrap>:_find_and_load:1349"]["cat"], "frozen"
+        )
+        self.assertEqual(
+            by_raw["site-packages/numpy/core.py:dot:8"]["cat"], "third_party"
+        )
+        self.assertEqual(by_raw["src/telex/environment.py:save:12"]["cat"], "telex")
+
+    def test_flamegraph_html_escaping_and_empty_input(self):
+        from telex.flamegraph import FlameGraph
+
+        # Script injection & HTML5 double-escaped script breakout safety
+        fg = FlameGraph(
+            [
+                "app.py:</script><img src=x>:1 7",
+                "app.py:<!-- <script>alert(1)</script> -->:2 3",
+                "app.py:line\u2028sep\u2029:3 2",
+            ],
+            title='__TELEX_DATA_JSON__ <script>"Flame"</script>',
+        )
+        fg.parse_input()
+        html_out = fg.generate_html()
+        # Placeholder in title must NOT expand raw JSON into the HTML body/title
+        self.assertIn("<title>__TELEX_DATA_JSON__", html_out)
+        self.assertNotIn("</script><img", html_out)
+        self.assertNotIn("<!-- <script>", html_out)
+        self.assertNotIn("\u2028", html_out)
+        self.assertNotIn("\u2029", html_out)
+        self.assertIn("\\u003c/script\\u003e", html_out)
+        self.assertIn("&lt;script&gt;", html_out)
+
+        # Empty input renders gracefully
+        empty_fg = FlameGraph([])
+        empty_fg.parse_input()
+        empty_html = empty_fg.generate_html()
+        self.assertIn("<!DOCTYPE html>", empty_html)
+        self.assertIsNone(empty_fg.to_dict()["tree"])
+
+    def test_flamegraph_deep_stack_and_edge_cases(self):
+        from telex.flamegraph import FlameGraph
+
+        # 1. Deep stack (> Python recursion limit) serializes iteratively without error
+        deep_stack = ";".join(f"app/rec.py:fn_{i}:{i}" for i in range(1500))
+        deep_fg = FlameGraph([f"{deep_stack} 5"])
+        deep_fg.parse_input()
+        deep_data = deep_fg.to_dict()
+        self.assertEqual(deep_data["meta"]["max_depth"], 1500)
+        self.assertEqual(deep_data["meta"]["total_samples"], 5)
+
+        # 2. Non-positive counts ignored, trailing spaces stripped, parse_input idempotent
+        edge_lines = [
+            "app/a.py:ok:1   10",
+            "app/a.py:zero:2 0",
+            "app/a.py:neg:3 -5",
+            "   4",
+            "Process(1);Thread(42);aten::mm:123 6",
+            "/repo/telex/tests/test_app.py:run:9 4",
+            "/repo/telex/.venv/lib/python3.12/site-packages/numpy/core.py:dot:8 3",
+        ]
+        fg = FlameGraph(edge_lines)
+        fg.parse_input()
+        fg.parse_input()  # Must not double-count
+        data = fg.to_dict()
+        self.assertEqual(data["meta"]["total_samples"], 23)
+        by_raw = {f["raw"]: f for f in data["frames"]}
+        self.assertIn("app/a.py:ok:1", by_raw)
+        self.assertNotIn("app/a.py:zero:2", by_raw)
+        self.assertNotIn("app/a.py:neg:3", by_raw)
+        self.assertEqual(by_raw["Thread(42)"]["cat"], "thread")
+        self.assertEqual(by_raw["aten::mm:123"]["func"], "aten::mm:123")
+        self.assertEqual(by_raw["aten::mm:123"]["file"], "")
+        self.assertEqual(by_raw["/repo/telex/tests/test_app.py:run:9"]["cat"], "user")
+        self.assertEqual(
+            by_raw["/repo/telex/.venv/lib/python3.12/site-packages/numpy/core.py:dot:8"][
+                "cat"
+            ],
+            "third_party",
         )
 
-        def frame_rects(svg: str) -> list[tuple[str, str]]:
-            frames_section = svg.partition('<g id="frames"')[2]
-            frames_section = frames_section.partition(">")[2]
-            return rect_pattern.findall(frames_section)
+        # 3. Stripped stdlib relative path & user path with 'python' + 'lib'
+        from telex.flamegraph import process_stack_trace
 
-        standard_rects = frame_rects(standard_svg)
-        inverted_rects = frame_rects(inverted_svg)
+        cls_fg = FlameGraph(
+            [
+                "python3.12/threading.py:run:100 4",
+                "/home/dev/my_python_app/lib/utils.py:helper:12 6",
+            ]
+        )
+        cls_fg.parse_input()
+        cls_by_raw = {f["raw"]: f for f in cls_fg.to_dict()["frames"]}
+        self.assertEqual(cls_by_raw["python3.12/threading.py:run:100"]["cat"], "stdlib")
+        self.assertEqual(
+            cls_by_raw["/home/dev/my_python_app/lib/utils.py:helper:12"]["cat"], "user"
+        )
 
-        self.assertGreater(len(standard_rects), 0)
-        self.assertGreater(len(inverted_rects), 0)
-
-        standard_root_y = float(standard_rects[0][0])
-        inverted_root_y = float(inverted_rects[0][0])
-
-        self.assertGreater(standard_root_y, inverted_root_y)
-        self.assertGreaterEqual(inverted_root_y, 120.0)
+        # 4. process_stack_trace respects directory boundaries & Windows separators
+        processed = process_stack_trace(
+            ["/app/main.py:run:1;/app_v2/other.py:fn:2 5"],
+            site_path="/env/lib/python3.12/site-packages",
+            work_dir="/app",
+        )
+        self.assertEqual(processed, ["main.py:run:1;app_v2/other.py:fn:2 5"])
+        win_processed = process_stack_trace(
+            [r"C:\proj\app.py:run:1;C:\proj_other\b.py:fn:2 3"],
+            site_path=r"C:\py\Lib\site-packages",
+            work_dir=r"C:\proj",
+        )
+        self.assertEqual(win_processed, [r"app.py:run:1;C:\proj_other\b.py:fn:2 3"])
 
 
 class TestMultiFileParse(CommandTemplate):
@@ -955,7 +1087,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         primary_file = tempfile.NamedTemporaryFile(delete=False, mode="w+")
         extra_file = tempfile.NamedTemporaryFile(delete=False, mode="w+")
 
-        result_svg = "result.svg"
+        result_html = "result.html"
 
         try:
             primary_file.write(primary_content)
@@ -975,12 +1107,12 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                 ],
             )
 
-            with open(result_svg, encoding="utf-8") as svg_file:
-                svg_content = svg_file.read()
+            with open(result_html, encoding="utf-8") as html_file:
+                html_content = html_file.read()
 
-            self.assertIn("custom.module:inner", svg_content)
+            self.assertIn("custom.module:inner", html_content)
         finally:
-            for path in (primary_file.name, extra_file.name, result_svg):
+            for path in (primary_file.name, extra_file.name, result_html):
                 if os.path.exists(path):
                     os.unlink(path)
 
@@ -989,8 +1121,8 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import os
         import tempfile
 
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_command(
@@ -1000,24 +1132,24 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "-c",
                     "sum(i**2 for i in range(10000)); print('CPU test done')",
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 stdout_check_list=[
                     "CPU test done",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
             )
         finally:
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_time_wall_flag(self):
         """Test --time wall command line option."""
         import os
         import tempfile
 
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f:
-            svg_file = f.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f:
+            html_file = f.name
 
         try:
             self.run_command(
@@ -1030,16 +1162,16 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                         "time.sleep(0.01); print('Wall test done')"
                     ),
                     "-o",
-                    svg_file,
+                    html_file,
                 ],
                 stdout_check_list=[
                     "Wall test done",
-                    "saved the profiling data to the svg file",
+                    "saved the profiling data to the html file",
                 ],
             )
         finally:
-            if os.path.exists(svg_file):
-                os.unlink(svg_file)
+            if os.path.exists(html_file):
+                os.unlink(html_file)
 
     def test_time_invalid_flag(self):
         """Test --time with invalid value should show error."""
@@ -1062,10 +1194,10 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
         import os
         import tempfile
 
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f1:
-            svg_file1 = f1.name
-        with tempfile.NamedTemporaryFile(suffix=".svg", delete=False) as f2:
-            svg_file2 = f2.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f1:
+            html_file1 = f1.name
+        with tempfile.NamedTemporaryFile(suffix=".html", delete=False) as f2:
+            html_file2 = f2.name
 
         try:
             # Run without --time flag (should default to cpu)
@@ -1074,7 +1206,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "-c",
                     "sum(i**2 for i in range(1000)); print('Default test')",
                     "-o",
-                    svg_file1,
+                    html_file1,
                 ],
                 stdout_check_list=["Default test"],
             )
@@ -1087,7 +1219,7 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
                     "-c",
                     "sum(i**2 for i in range(1000)); print('CPU test')",
                     "-o",
-                    svg_file2,
+                    html_file2,
                 ],
                 stdout_check_list=["CPU test"],
             )
@@ -1095,6 +1227,6 @@ MainThread;Users/huchang/miniconda3/bin/coverage:<module>:1;coverage/cmdline.py:
             # Both should succeed with similar behavior
             self.assertEqual(output1.returncode, output2.returncode)
         finally:
-            for svg_file in [svg_file1, svg_file2]:
-                if os.path.exists(svg_file):
-                    os.unlink(svg_file)
+            for html_file in [html_file1, html_file2]:
+                if os.path.exists(html_file):
+                    os.unlink(html_file)
