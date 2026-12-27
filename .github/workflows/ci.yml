@@ -61,11 +61,21 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Set up Python 3.8 (Linux native build)
+        if: runner.os == 'Linux' && matrix.python-version == '3.8'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+
+      - name: Prefer native Python 3.8 on Linux
+        if: runner.os == 'Linux' && matrix.python-version == '3.8'
+        run: echo "UV_PYTHON_PREFERENCE=only-system" >> "$GITHUB_ENV"
+
       - name: Set up uv and Python ${{ matrix.python-version }}
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ (runner.os == 'Linux' && matrix.python-version == '3.8') && '' || matrix.python-version }}
 
       - name: Sync dependencies (Python 3.8 without PyTorch)
         if: matrix.python-version == '3.8'
@@ -77,24 +87,6 @@ jobs:
 
       - name: Build distributions
         run: uv build
-
-      - name: Diagnose CLI on Linux Python 3.8
-        if: runner.os == 'Linux' && matrix.python-version == '3.8'
-        run: |
-          set +e
-          uv run --no-sync python -c "import telex.__main__; print('imported')"
-          echo "IMPORT_RC=$?"
-          uv run --no-sync python -m telex --version
-          echo "MOD_RC=$?"
-          uv run --no-sync telex --version
-          echo "CLI_RC=$?"
-          uv run --no-sync python -c "import subprocess, sys; r = subprocess.run(['telex', '--version'], capture_output=True); print('SUB_TELEX:', r.returncode, r.stdout, r.stderr)"
-          uv run --no-sync python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-m', 'telex', '--version'], capture_output=True); print('SUB_MOD:', r.returncode, r.stdout, r.stderr)"
-          uv run --no-sync python -c "import subprocess, sys; r = subprocess.run([sys.executable, '-c', 'print(123)'], capture_output=True); print('SUB_PY:', r.returncode, r.stdout, r.stderr)"
-          if command -v gdb >/dev/null 2>&1; then
-            gdb -batch -ex "run -m telex --version" -ex "bt" .venv/bin/python || true
-          fi
-          set -e
 
       - name: Run tests with retry (Attempt 1) - Unix
         if: runner.os != 'Windows'
