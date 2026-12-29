@@ -114,22 +114,20 @@ def shutdown(req: TeleXRequest, resp: TeleXResponse) -> None:
     req.app.defered_shutdown()
 
 
-@register_endpoint("/stack")
-def stack(req: TeleXRequest, resp: TeleXResponse):
-    """
-    Get the stack trace of all threads and format it on the server side.
+# Pre-built module-level ArgumentParsers (avoid reconstructing per HTTP request)
+def _build_help_only_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument(
+        "--help",
+        "-h",
+        default=False,
+        action="store_true",
+        help="Show this help message and exit",
+    )
+    return parser
 
-    The response will be a formatted string showing each thread's information
-    and its complete stack trace with indentation for better readability.
 
-    Args:
-        --strip-site-packages, -s: Remove sys.base_prefix from paths
-        --strip-cwd, -c: Remove current working directory prefix
-        --help, -h: Show help message
-    """
-    import os
-    import sys
-
+def _build_stack_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument(
         "--strip-site-packages",
@@ -152,6 +150,164 @@ def stack(req: TeleXRequest, resp: TeleXResponse):
         default=False,
         help="Show this help message and exit",
     )
+    return parser
+
+
+def _build_profile_start_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument(
+        "--interval",
+        type=int,
+        default=1000,
+        help="Interval in microseconds",
+    )
+    parser.add_argument(
+        "--ignore-frozen",
+        action="store_true",
+        default=False,
+        help="Ignore frozen objects",
+    )
+    parser.add_argument(
+        "--ignore-self",
+        action="store_true",
+        default=False,
+        help="Ignore the telex profiler itself",
+    )
+    parser.add_argument(
+        "--help",
+        "-h",
+        default=False,
+        action="store_true",
+        help="Show this help message and exit",
+    )
+    return parser
+
+
+def _build_profile_stop_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument(
+        "-f",
+        "--filename",
+        type=str,
+        default=None,
+        help="Filename to save the flame graph",
+    )
+    parser.add_argument(
+        "--help",
+        "-h",
+        default=False,
+        action="store_true",
+        help="Show this help message and exit",
+    )
+    parser.add_argument(
+        "--save-folded",
+        action="store_true",
+        default=False,
+        help="Save the flame graph in folded format",
+    )
+    parser.add_argument(
+        "--folded-filename",
+        type=str,
+        default=None,
+        help="Filename to save the flame graph",
+    )
+    parser.add_argument(
+        "--inverted",
+        action="store_true",
+        default=False,
+        help="Render flame graphs with the root frame at the top (inverted orientation)",
+    )
+    return parser
+
+
+def _build_gc_objects_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument(
+        "--limit",
+        "-l",
+        type=int,
+        default=20,
+        help="Limit the number of object types to display (default: 20)",
+    )
+    parser.add_argument(
+        "--generation",
+        "-g",
+        type=int,
+        default=None,
+        choices=[0, 1, 2],
+        help="Specify which generation to analyze (0, 1, or 2, default: all generations)",
+    )
+    parser.add_argument(
+        "--calculate-memory",
+        "-m",
+        action="store_true",
+        default=False,
+        help="Calculate memory usage for each object type",
+    )
+    parser.add_argument(
+        "--sort-by",
+        "-s",
+        type=str,
+        default="count",
+        choices=["count", "memory", "avg_memory"],
+        help="Sort by 'count' (default), 'memory', or 'avg_memory' "
+        "(requires -m/--calculate-memory)",
+    )
+    parser.add_argument(
+        "--help",
+        "-h",
+        default=False,
+        action="store_true",
+        help="Show this help message and exit",
+    )
+    return parser
+
+
+def _build_gc_collect_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument(
+        "--generation",
+        "-g",
+        type=int,
+        default=2,
+        choices=[0, 1, 2],
+        help="Specify which generation to collect (0, 1, or 2, default: 2)",
+    )
+    parser.add_argument(
+        "--help",
+        "-h",
+        default=False,
+        action="store_true",
+        help="Show this help message and exit",
+    )
+    return parser
+
+
+_HELP_ONLY_PARSER = _build_help_only_parser()
+_STACK_PARSER = _build_stack_parser()
+_PROFILE_START_PARSER = _build_profile_start_parser()
+_PROFILE_STOP_PARSER = _build_profile_stop_parser()
+_GC_OBJECTS_PARSER = _build_gc_objects_parser()
+_GC_COLLECT_PARSER = _build_gc_collect_parser()
+
+
+@register_endpoint("/stack")
+def stack(req: TeleXRequest, resp: TeleXResponse):
+    """
+    Get the stack trace of all threads and format it on the server side.
+
+    The response will be a formatted string showing each thread's information
+    and its complete stack trace with indentation for better readability.
+
+    Args:
+        --strip-site-packages, -s: Remove sys.base_prefix from paths
+        --strip-cwd, -c: Remove current working directory prefix
+        --help, -h: Show help message
+    """
+    import os
+    import sys
+
+    parser = _STACK_PARSER
 
     args_str = req.headers.get("args", "").strip()
     args_list = args_str.split() if args_str else []
@@ -236,73 +392,6 @@ def ping(req: TeleXRequest, resp: TeleXResponse):
 
 @register_endpoint("/profile")
 def profile(req: TeleXRequest, resp: TeleXResponse):
-    def create_start_parser():
-        parser = argparse.ArgumentParser(add_help=False)
-        parser.add_argument(
-            "--interval",
-            type=int,
-            default=1000,
-            help="Interval in microseconds",
-        )
-        parser.add_argument(
-            "--ignore-frozen",
-            action="store_true",
-            default=False,
-            help="Ignore frozen objects",
-        )
-        parser.add_argument(
-            "--ignore-self",
-            action="store_true",
-            default=False,
-            help="Ignore the telex profiler itself",
-        )
-        parser.add_argument(
-            "--help",
-            "-h",
-            default=False,
-            action="store_true",
-            help="Show this help message and exit",
-        )
-
-        return parser
-
-    def create_stop_parser():
-        parser = argparse.ArgumentParser(add_help=False)
-        parser.add_argument(
-            "-f",
-            "--filename",
-            type=str,
-            default=None,
-            help="Filename to save the flame graph",
-        )
-        parser.add_argument(
-            "--help",
-            "-h",
-            default=False,
-            action="store_true",
-            help="Show this help message and exit",
-        )
-        parser.add_argument(
-            "--save-folded",
-            action="store_true",
-            default=False,
-            help="Save the flame graph in folded format",
-        )
-        parser.add_argument(
-            "--folded-filename",
-            type=str,
-            default=None,
-            help="Filename to save the flame graph",
-        )
-        parser.add_argument(
-            "--inverted",
-            action="store_true",
-            default=False,
-            help="Render flame graphs with the root frame at the top "
-            "(inverted orientation)",
-        )
-        return parser
-
     args = req.headers["args"].split()
     system = cast(TeleXSystem, req.app.lookup(TELEX_SYSTEM))
     if len(args) == 0:
@@ -311,7 +400,7 @@ def profile(req: TeleXRequest, resp: TeleXResponse):
         )
         return
     if args[0] == "start":
-        parser = create_start_parser()
+        parser = _PROFILE_START_PARSER
         success, result = safe_parse_args(parser, args[1:])
         if not success:
             resp.return_json({"data": result, "code": ERROR_CODE})
@@ -331,7 +420,7 @@ def profile(req: TeleXRequest, resp: TeleXResponse):
             # the command profile will lead to dead lock so we do not test it.
             resp.return_json({"data": "Profiler already started", "code": SUCCESS_CODE})
     elif args[0] == "stop":
-        parser = create_stop_parser()
+        parser = _PROFILE_STOP_PARSER
         success, result = safe_parse_args(parser, args[1:])
         if not success:
             resp.return_json({"data": result, "code": ERROR_CODE})
@@ -367,14 +456,7 @@ def profile(req: TeleXRequest, resp: TeleXResponse):
 @register_endpoint("/gc-status")
 def gc_status(req: TeleXRequest, resp: TeleXResponse):
     """Get Python garbage collection status."""
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument(
-        "--help",
-        "-h",
-        default=False,
-        action="store_true",
-        help="Show this help message and exit",
-    )
+    parser = _HELP_ONLY_PARSER
 
     args = req.headers.get("args", "").strip().split()
     success, result = safe_parse_args(parser, args)
@@ -395,14 +477,7 @@ def gc_status(req: TeleXRequest, resp: TeleXResponse):
 @register_endpoint("/gc-stats")
 def gc_stats(req: TeleXRequest, resp: TeleXResponse):
     """Get detailed garbage collection statistics."""
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument(
-        "--help",
-        "-h",
-        default=False,
-        action="store_true",
-        help="Show this help message and exit",
-    )
+    parser = _HELP_ONLY_PARSER
 
     args = req.headers.get("args", "").strip().split()
     success, result = safe_parse_args(parser, args)
@@ -423,45 +498,7 @@ def gc_stats(req: TeleXRequest, resp: TeleXResponse):
 @register_endpoint("/gc-objects")
 def gc_objects(req: TeleXRequest, resp: TeleXResponse):
     """Get statistics about tracked objects by type."""
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument(
-        "--limit",
-        "-l",
-        type=int,
-        default=20,
-        help="Limit the number of object types to display (default: 20)",
-    )
-    parser.add_argument(
-        "--generation",
-        "-g",
-        type=int,
-        default=None,
-        choices=[0, 1, 2],
-        help="Specify which generation to analyze (0, 1, or 2, default: all generations)",
-    )
-    parser.add_argument(
-        "--calculate-memory",
-        "-m",
-        action="store_true",
-        default=False,
-        help="Calculate memory usage for each object type",
-    )
-    parser.add_argument(
-        "--sort-by",
-        "-s",
-        type=str,
-        default="count",
-        choices=["count", "memory", "avg_memory"],
-        help="Sort by 'count' (default), 'memory', or 'avg_memory' "
-        "(requires -m/--calculate-memory)",
-    )
-    parser.add_argument(
-        "--help",
-        "-h",
-        default=False,
-        action="store_true",
-        help="Show this help message and exit",
-    )
+    parser = _GC_OBJECTS_PARSER
 
     args = req.headers.get("args", "").strip().split()
     success, result = safe_parse_args(parser, args)
@@ -501,14 +538,7 @@ def gc_objects(req: TeleXRequest, resp: TeleXResponse):
 @register_endpoint("/gc-garbage")
 def gc_garbage(req: TeleXRequest, resp: TeleXResponse):
     """Get information about uncollectable garbage objects."""
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument(
-        "--help",
-        "-h",
-        default=False,
-        action="store_true",
-        help="Show this help message and exit",
-    )
+    parser = _HELP_ONLY_PARSER
 
     args = req.headers.get("args", "").strip().split()
     success, result = safe_parse_args(parser, args)
@@ -529,22 +559,7 @@ def gc_garbage(req: TeleXRequest, resp: TeleXResponse):
 @register_endpoint("/gc-collect")
 def gc_collect(req: TeleXRequest, resp: TeleXResponse):
     """Manually trigger garbage collection."""
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument(
-        "--generation",
-        "-g",
-        type=int,
-        default=2,
-        choices=[0, 1, 2],
-        help="Specify which generation to collect (0, 1, or 2, default: 2)",
-    )
-    parser.add_argument(
-        "--help",
-        "-h",
-        default=False,
-        action="store_true",
-        help="Show this help message and exit",
-    )
+    parser = _GC_COLLECT_PARSER
 
     args = req.headers.get("args", "").strip().split()
     success, result = safe_parse_args(parser, args)
@@ -565,14 +580,7 @@ def gc_collect(req: TeleXRequest, resp: TeleXResponse):
 @register_endpoint("/gc-monitor")
 def gc_monitor(req: TeleXRequest, resp: TeleXResponse):
     """Monitor garbage collection activity since last check."""
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument(
-        "--help",
-        "-h",
-        default=False,
-        action="store_true",
-        help="Show this help message and exit",
-    )
+    parser = _HELP_ONLY_PARSER
 
     args = req.headers.get("args", "").strip().split()
     success, result = safe_parse_args(parser, args)

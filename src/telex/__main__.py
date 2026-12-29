@@ -32,7 +32,6 @@ from ._telexsys import __version__
 from .config import TeleXConfig, TeleXSamplerConfig, merge_config_with_args
 from .environment import CodeMode, telex_env, telex_finalize
 from .flamegraph import FlameGraph
-from .shell import TeleXShell
 
 console = logger.console
 err_console = logger.err_console
@@ -312,6 +311,8 @@ class ShellHandler(ArgsHandler):
     def handle(self, args: argparse.Namespace) -> bool:  # pragma: no cover
         if len(sys.argv) > 1:
             return False
+        from .shell import TeleXShell
+
         shell = TeleXShell()
         shell.run()
         return True

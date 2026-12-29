@@ -1,8 +1,8 @@
 import os
 import platform
 import shlex
-import subprocess
 import sys
+import tempfile
 
 from setuptools import Extension, find_packages, setup  # type: ignore
 from setuptools.command.build_ext import build_ext  # type: ignore
@@ -16,9 +16,9 @@ IS_LINUX = sys.platform.startswith("linux")
 def prepare_flags():
     """Prepare compiler flags based on platform."""
     if IS_WINDOWS:
-        # MSVC flags
+        # MSVC flags (both extensions are pure C)
         flags = shlex.split(os.environ.get("TELEX_FLAGS", ""))
-        default_flags = ["/W4", "/EHsc", "/O2"]
+        default_flags = ["/W4", "/O2"]
         for flag in default_flags:
             if flag not in flags:
                 flags.append(flag)
@@ -41,66 +41,78 @@ def prepare_flags():
         return [f for f in flags if f]
 
 
+def probe_internal_frames(compiler, include_dirs) -> bool:
+    """Probe whether CPython 3.11-3.13 internal frame headers compile cleanly.
+
+    Returns False (safe automatic fallback to public C-API) if:
+    - TELEX_NO_INTERNAL_FRAMES=1 is set in the environment
+    - Python version is outside 3.11..3.13 or not CPython
+    - Free-threaded build (Py_GIL_DISABLED) is active
+    - Internal headers are omitted by the Python distribution
+    """
+    if os.environ.get("TELEX_NO_INTERNAL_FRAMES") == "1":
+        return False
+    if platform.python_implementation() != "CPython":
+        return False
+    if not ((3, 11) <= sys.version_info[:2] <= (3, 13)):
+        return False
+    if hasattr(sys, "_is_gil_enabled") and not sys._is_gil_enabled():
+        return False
+
+    probe_src = """
+#define Py_BUILD_CORE_MODULE
+#include <Python.h>
+#include <internal/pycore_frame.h>
+#include <internal/pycore_interp.h>
+#include <internal/pycore_pystate.h>
+int telex_probe(PyThreadState* ts, PyFrameObject* fo) {
+    _PyInterpreterFrame* mf = fo ? fo->f_frame : NULL;
+    (void)mf;
+#if PY_VERSION_HEX >= 0x030D0000
+    _PyInterpreterFrame* f = ts->current_frame;
+    if (!f || f->owner == FRAME_OWNED_BY_CSTACK || f->f_executable == NULL ||
+        !PyCode_Check(f->f_executable) || _PyFrame_IsIncomplete(f)) return 0;
+    return (f->instr_ptr - _PyCode_CODE((PyCodeObject*)f->f_executable)) >= 0;
+#elif PY_VERSION_HEX >= 0x030C0000
+    _PyInterpreterFrame* f = ts->cframe ? ts->cframe->current_frame : NULL;
+    if (!f || f->owner == FRAME_OWNED_BY_CSTACK || f->f_code == NULL ||
+        _PyFrame_IsIncomplete(f)) return 0;
+    return (f->prev_instr - _PyCode_CODE(f->f_code)) >= 0;
+#else
+    _PyInterpreterFrame* f = ts->cframe ? ts->cframe->current_frame : NULL;
+    if (!f || f->f_code == NULL || _PyFrame_IsIncomplete(f)) return 0;
+    return (f->prev_instr - _PyCode_CODE(f->f_code)) >= 0;
+#endif
+}
+"""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        src_path = os.path.join(tmpdir, "probe_frames.c")
+        with open(src_path, "w", encoding="utf-8") as fp:
+            fp.write(probe_src)
+        try:
+            compiler.compile(
+                [src_path],
+                output_dir=tmpdir,
+                include_dirs=include_dirs,
+            )
+            return True
+        except Exception:
+            return False
+
+
 flags = prepare_flags()
 
 
 class Builder(build_ext):
-    def run(self):
-        os.makedirs(self.build_temp, exist_ok=True)
-        if IS_WINDOWS:
-            # On Windows, compile tree.cc first as a separate step via MSVC
-            from distutils.ccompiler import new_compiler
-            from distutils.sysconfig import customize_compiler
-
-            compiler = new_compiler(compiler=None)
-            customize_compiler(compiler)
-
-            if hasattr(compiler, "compiler_type") and compiler.compiler_type == "msvc":
-                extra_args = ["/std:c++14", "/EHsc"] + [
-                    f for f in flags if f not in ["/EHsc", "/std:c++14"]
-                ]
-            else:
-                extra_args = flags
-
-            objects = compiler.compile(
-                ["src/telex/telexsys/tree.cc"],
-                output_dir=self.build_temp,
-                extra_postargs=extra_args,
-            )
-            self.tree_objects = objects
-        else:
-            cxx = shlex.split(os.environ.get("CXX", "g++"))
-            cxxflags = shlex.split(os.environ.get("CXXFLAGS", ""))
-            archflags = shlex.split(os.environ.get("ARCHFLAGS", ""))
-            tree_obj = os.path.join(self.build_temp, "tree.o")
-            cmd = [
-                *cxx,
-                "-c",
-                "-std=c++11",
-                "-fPIC",
-                "src/telex/telexsys/tree.cc",
-                "-pthread",
-                "-o",
-                tree_obj,
-                *flags,
-                *cxxflags,
-                *archflags,
-            ]
-            subprocess.check_call(cmd)
-            self.tree_objects = [tree_obj]
-        super().run()
-
     def build_extensions(self):
-        # Add tree object files to the telexsys extension
-        if hasattr(self, "tree_objects"):
-            for ext in self.extensions:
-                if ext.name == "telex._telexsys":
-                    if IS_WINDOWS:
-                        if not hasattr(ext, "extra_objects"):
-                            ext.extra_objects = []
-                        ext.extra_objects.extend(self.tree_objects)
-                    else:
-                        ext.extra_link_args.extend(self.tree_objects)
+        use_internal = probe_internal_frames(self.compiler, self.include_dirs)
+        macro_val = "1" if use_internal else "0"
+        for ext in self.extensions:
+            if ext.name == "telex._telexsys":
+                ext.define_macros = [
+                    *(ext.define_macros or []),
+                    ("TELEX_USE_INTERNAL_FRAMES", macro_val),
+                ]
         super().build_extensions()
 
 
@@ -109,11 +121,12 @@ ext_modules = [
         name="telex._telexsys",
         sources=[
             "src/telex/telexsys/telexsys.c",
+            "src/telex/telexsys/fast_tree.c",
             "src/telex/telexsys/inject.c",
         ],
         include_dirs=["src/telex/telexsys"],
         extra_compile_args=flags,
-        language="c++",
+        language="c",
     ),
     Extension(
         name="telex._gc_stats",

@@ -1,5 +1,5 @@
 
-#include <Python.h>
+#include "frame_walk.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,10 +9,10 @@
 #endif
 
 #include "compat.h"
+#include "fast_tree.h"
 #include "inject.h"
 #include "object.h"
 #include "telexsys.h"
-#include "tree.h"
 #include "tupleobject.h"
 
 
@@ -115,78 +115,8 @@ Sampler_stop(SamplerObject* self, PyObject* Py_UNUSED(ignored)) {
     Py_RETURN_NONE;
 }
 
-static inline int
-PyUnicode_Contain(PyObject* filename, const char* str) {
-    const char* filename_cstr = PyUnicode_AsUTF8(filename);
-    if (!filename_cstr) {
-        return 0;
-    }
-    return strstr(filename_cstr, str) != NULL;
-}
-
-static inline int
-PyUnicode_start_with(PyObject* filename, const char* str) {
-    const char* f = PyUnicode_AsUTF8(filename);
-    if (!f) {
-        return 0;
-    }
-    return strncmp(f, str, strlen(str)) == 0;
-}
-
-static inline int
-path_contains_prefix(const char* filepath, const char* prefix) {
-    if (!prefix || prefix[0] == '\0') {
-        return 0;
-    }
-#ifdef _WIN32
-    size_t filepath_len = strlen(filepath);
-    size_t prefix_len = strlen(prefix);
-    if (filepath_len < prefix_len) {
-        return 0;
-    }
-    for (size_t i = 0; i <= filepath_len - prefix_len; i++) {
-        if (_strnicmp(filepath + i, prefix, prefix_len) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-#else
-    return strstr(filepath, prefix) != NULL;
-#endif
-}
-
-static inline int
-is_stdlib_or_third_party(SamplerObject* sampler, PyObject* filename) {
-    // Assert that std_path is initialized
-    assert(sampler->std_path != NULL);
-
-    // Check if the file is in standard library or third-party packages
-    const char* filepath = PyUnicode_AsUTF8(filename);
-    if (!filepath) {
-        return 0;
-    }
-
-    // Check for site-packages pattern (third-party packages)
-    // Support both Unix (/) and Windows (\) path separators
-    if (strstr(filepath, "site-packages/") != NULL ||
-        strstr(filepath, "site-packages\\") != NULL) {
-        return 1;
-    }
-
-    // Check if the file is in standard library using std_path or its realpath
-    if (path_contains_prefix(filepath, sampler->std_path)) {
-        return 1;
-    }
-    if (sampler->std_realpath != NULL &&
-        path_contains_prefix(filepath, sampler->std_realpath)) {
-        return 1;
-    }
-    return 0;
-}
-
 static char*
 init_std_realpath(const char* std_path) {
-    // Resolve symlinks (e.g. Homebrew /opt/homebrew/opt/python@... -> Cellar/...)
     if (!std_path) {
         return NULL;
     }
@@ -225,7 +155,6 @@ init_std_realpath(const char* std_path) {
 
 static char*
 init_std_path(void) {
-    // Get sysconfig.get_path("stdlib") and convert to char*
     char* std_path = NULL;
     PyObject* sysconfig_module = PyImport_ImportModule("sysconfig");
     if (sysconfig_module) {
@@ -235,10 +164,7 @@ init_std_path(void) {
             PyObject* args = PyTuple_New(1);
             PyObject* stdlib_str = PyUnicode_FromString("stdlib");
             if (args && stdlib_str) {
-                PyTuple_SetItem(
-                    args,
-                    0,
-                    stdlib_str);  // This steals reference to stdlib_str
+                PyTuple_SetItem(args, 0, stdlib_str);
                 PyObject* stdlib_path = PyObject_CallObject(get_path, args);
                 if (stdlib_path && PyUnicode_Check(stdlib_path)) {
                     const char* stdlib_path_str =
@@ -252,7 +178,7 @@ init_std_path(void) {
                     }
                     Py_DECREF(stdlib_path);
                 }
-                Py_DECREF(args);  // This will also free stdlib_str
+                Py_DECREF(args);
             } else {
                 Py_XDECREF(args);
                 Py_XDECREF(stdlib_str);
@@ -264,202 +190,117 @@ init_std_path(void) {
     return std_path;
 }
 
-static inline int
-has_content_after_thread_name(const char* buf, Py_ssize_t thread_name_size) {
-    // Check if there's meaningful content after the thread name and semicolon
-    // buf format: "ThreadName;actual_stack_content"
-    // thread_name_size includes the semicolon
-    if (buf == NULL || thread_name_size < 0) {
-        return 0;
+static void
+init_threading_dicts(SamplerObject* self, PyObject* threading_mod) {
+    PyObject* mod = threading_mod;
+    int owned = 0;
+    if (mod == NULL) {
+        mod = PyImport_ImportModule("threading");
+        if (mod == NULL) {
+            PyErr_Clear();
+            return;
+        }
+        owned = 1;
     }
-
-    // Check if there's at least one non-whitespace character after thread name
-    const char* content_start = buf + thread_name_size;
-    if (*content_start != '\0' && *content_start != ' ' &&
-        *content_start != '\t' && *content_start != '\n' &&
-        *content_start != '\r') {
-        return 1;  // Found meaningful content
+    PyObject* active = PyObject_GetAttrString(mod, "_active");
+    if (active == NULL) {
+        PyErr_Clear();
     }
-
-    return 0;  // No meaningful content after thread name
+    PyObject* limbo = PyObject_GetAttrString(mod, "_limbo");
+    if (limbo == NULL) {
+        PyErr_Clear();
+    }
+    Py_XSETREF(self->active_dict, active);
+    Py_XSETREF(self->limbo_dict, limbo);
+    if (owned) {
+        Py_DECREF(mod);
+    }
 }
 
-static inline int
-matches_regex_patterns(PyObject* filename, PyObject* regex_patterns) {
-    if (regex_patterns == NULL || regex_patterns == Py_None) {
-        return 1;  // No patterns means match everything
+typedef struct {
+    SamplerObject* sampler;
+    FastSampleConfig cfg;
+} SampleWalkCtx;
+
+static inline void
+build_sample_config(SamplerObject* self, FastSampleConfig* cfg) {
+    uint32_t skip = 0;
+    if (FOCUS_MODE_ENABLED(self)) {
+        skip |= CODE_FLAG_STDLIB_OR_3P;
     }
-
-    if (!PyList_Check(regex_patterns)) {
-        return 1;  // Invalid patterns, default to match
+    if (IGNORE_SELF_ENABLED(self)) {
+        skip |= CODE_FLAG_SELF;
     }
-
-    Py_ssize_t pattern_count = PyList_Size(regex_patterns);
-    if (pattern_count == 0) {
-        return 1;  // Empty list means match everything
+    if (IGNORE_FROZEN_ENABLED(self)) {
+        skip |= CODE_FLAG_FROZEN;
     }
-
-    const char* filepath = PyUnicode_AsUTF8(filename);
-    if (!filepath) {
-        return 0;
-    }
-
-    for (Py_ssize_t i = 0; i < pattern_count; i++) {
-        PyObject* pattern = PyList_GetItem(regex_patterns, i);
-        if (pattern == NULL) {
-            continue;
-        }
-
-        // Call pattern.search(filepath)
-        PyObject* result =
-            PyObject_CallMethod(pattern, "search", "s", filepath);
-        if (result != NULL) {
-            int matched = (result != Py_None);
-            Py_DECREF(result);
-            if (matched) {
-                return 1;  // Found a match
-            }
-        } else {
-            PyErr_Clear();  // Clear any errors from regex matching
-        }
-    }
-
-    return 0;  // No patterns matched
+    cfg->std_path = self->std_path;
+    cfg->std_realpath = self->std_realpath;
+    // Hold strong references across sampling so concurrent reconfiguration
+    // during cold-path Python callbacks cannot free regex_tuple / dicts (C1).
+    cfg->regex_tuple = self->regex_tuple;
+    cfg->active_dict = self->active_dict;
+    cfg->limbo_dict = self->limbo_dict;
+    Py_XINCREF(cfg->regex_tuple);
+    Py_XINCREF(cfg->active_dict);
+    Py_XINCREF(cfg->limbo_dict);
+    cfg->skip_mask = skip;
+    cfg->cache_epoch = self->store ? self->store->cache_epoch : 0;
+    cfg->regex_epoch = self->store ? self->store->regex_epoch : 0;
+    cfg->require_regex = (cfg->regex_tuple != NULL &&
+                          PyTuple_GET_SIZE(cfg->regex_tuple) > 0)
+                             ? 1
+                             : 0;
+    cfg->tree_mode = TREE_MODE_ENABLED(self) ? 1 : 0;
 }
 
+static inline void
+release_sample_config(FastSampleConfig* cfg) {
+    Py_CLEAR(cfg->regex_tuple);
+    Py_CLEAR(cfg->active_dict);
+    Py_CLEAR(cfg->limbo_dict);
+}
 
-// return 0 on success, other on failure and set python error
 static int
-call_stack(SamplerObject* self,
-           PyFrameObject* frame,
-           char* buf,
-           size_t buf_size) {
-    // CRITICAL: Check BEFORE touching any Python objects
-    // If sampler is disabled, residual SIGPROF signal arrived during shutdown
-    // Python frames may already be destroyed -> accessing them causes SIGSEGV
-    // This fixes coredump with frame=0x726f (invalid pointer)
-    if (!Sample_Enabled(self)) {
-        return 0;  // Skip this sample silently
+on_thread_stack_fast(void* vctx,
+                     unsigned long tid,
+                     int is_main_thread,
+                     const uint64_t* raw_words,
+                     int depth,
+                     uint64_t stack_hash) {
+    SampleWalkCtx* wctx = (SampleWalkCtx*)vctx;
+    if (!Sample_Enabled(wctx->sampler)) {
+        return 1;  // Sampler stopped mid-walk -> skip safely
     }
-
-    size_t pos = 0;
-    Py_INCREF(frame);
-    PyObject* list = PyList_New(0);
-    if (list == NULL) {
-        Py_DECREF(frame);
-        return 1;
-    }
-    while (frame) {
-        // Check if sampler has been stopped during frame traversal
-        // This prevents SIGSEGV when residual SIGPROF arrives during shutdown
-        if (!Sample_Enabled(self)) {
-            Py_DECREF(list);
-            Py_DECREF(frame);
-            return 0;  // Return success but skip this sample
-        }
-        PyList_Append(list, (PyObject*)frame);
-        frame = PyFrame_GetBack(frame);  // return a new reference
-    }
-    int overflow = 0;
-    Py_ssize_t len = PyList_Size(list);
-    for (Py_ssize_t i = len - 1; i >= 0; --i) {
-        PyFrameObject* frame =
-            (PyFrameObject*)PyList_GetItem(list, i);  // Borrowed reference
-        PyCodeObject* code = PyFrame_GetCode(frame);  // New reference
-        PyObject* filename = code->co_filename;
-        PyObject* name = code->co_name;
-
-#if PY_VERSION_HEX >= 0x030B00F0
-        name = code->co_qualname;
-#endif
-        // Apply focus_mode filtering
-        if (FOCUS_MODE_ENABLED(self) &&
-            is_stdlib_or_third_party(self, filename)) {
-            Py_DECREF(code);
-            continue;
-        }
-
-        // Apply regex pattern filtering
-        if (!matches_regex_patterns(name, self->regex_patterns) &&
-            !matches_regex_patterns(filename, self->regex_patterns)) {
-            Py_DECREF(code);
-            continue;
-        }
-
-        // Support both Unix (/) and Windows (\) path separators for ignore_self
-        if (IGNORE_SELF_ENABLED(self) &&
-            (PyUnicode_Contain(filename, "/site-packages/telex") ||
-             PyUnicode_Contain(filename, "\\site-packages\\telex") ||
-             PyUnicode_Contain(filename, "/bin/telex") ||
-             PyUnicode_Contain(filename, "\\bin\\telex"))) {
-            Py_DECREF(code);
-            continue;
-        }
-        if (filename == NULL || name == NULL) {
-            PyErr_Format(PyExc_RuntimeError,
-                         "telexsys: failed to get filename or name");
-            Py_DECREF(code);
-            goto error;
-        }
-
-        int lineno = code->co_firstlineno;
-        if (TREE_MODE_ENABLED(self))
-            lineno = PyFrame_GetLineNumber(frame);
-        size_t ret = 0;
-        const char* format = NULL;
-        if (i > 0) {
-            format = "%s:%s:%d;";
-        } else {
-            format = "%s:%s:%d";
-        }
-        if (!(IGNORE_FROZEN_ENABLED(self) &&
-              PyUnicode_start_with(filename, "<frozen"))) {
-            ret = snprintf(buf + pos,
-                           buf_size - pos,
-                           format,
-                           PyUnicode_AsUTF8(filename),
-                           PyUnicode_AsUTF8(name),
-                           lineno);
-            if (ret >= (int)buf_size - pos) {
-                overflow = 1;
-                PyErr_Format(PyExc_RuntimeError,
-                             "telexsys: buffer overflow, call stack too deep");
-                Py_DECREF(code);
-                goto error;
-            }
-            pos += ret;
-        }
-        Py_DECREF(code);
-    }
-
-    Py_DECREF(list);
-    return overflow;
-error:
-    Py_DECREF(list);
-    return -1;
+    return fast_store_try_record_fast(wctx->sampler->store,
+                                      &wctx->cfg,
+                                      tid,
+                                      is_main_thread,
+                                      raw_words,
+                                      depth,
+                                      stack_hash);
 }
 
-
-// return a new reference
-static PyObject*
-get_thread_name(PyObject* threads, PyObject* thread_id) {
-    Py_ssize_t len = PyList_Size(threads);
-    for (Py_ssize_t i = 0; i < len; ++i) {
-        PyObject* thread = PyList_GetItem(threads, i);
-        PyObject* ident = PyObject_GetAttrString(thread, "_ident");
-        if (PyErr_Occurred()) {
-            return NULL;
-        }
-        if (PyObject_RichCompareBool(ident, thread_id, Py_EQ)) {
-            PyObject* name = PyObject_GetAttrString(thread, "_name");
-            Py_DECREF(ident);
-            return name;
-        }
-        Py_DECREF(ident);
+static int
+on_thread_stack_cold(void* vctx,
+                     unsigned long tid,
+                     int is_main_thread,
+                     const uint64_t* raw_words,
+                     int depth,
+                     int pos_is_instroff,
+                     uint64_t stack_hash) {
+    SampleWalkCtx* wctx = (SampleWalkCtx*)vctx;
+    if (!Sample_Enabled(wctx->sampler)) {
+        return 0;  // Sampler stopped mid-walk -> skip safely
     }
-
-    // threads may be inconsistent with frames due to data race
-    return (PyObject*)(void*)-1;
+    return fast_store_record_cold(wctx->sampler->store,
+                                  &wctx->cfg,
+                                  tid,
+                                  is_main_thread,
+                                  raw_words,
+                                  depth,
+                                  pos_is_instroff,
+                                  stack_hash);
 }
 
 
@@ -473,104 +314,58 @@ unix_micro_time(void) {
 
 static PyObject*
 _sampling_routine(SamplerObject* self, PyObject* Py_UNUSED(ignore)) {
-    PyObject* threading = PyImport_ImportModule("threading");
-    if (threading == NULL) {
-        PyErr_SetString(PyExc_ImportError,
-                        "threading module can not be imported");
-        return NULL;
+    if (self->active_dict == NULL) {
+        init_threading_dicts(self, NULL);
     }
-    const size_t buf_size = BUF_SIZE;
-    char* buf = (char*)malloc(buf_size);
     Telex_time sampling_start = unix_micro_time();
-    long nsec = (long)PyLong_AsLong(self->sampling_interval) * 1000;
+    long interval_us = PyLong_AsLong(self->sampling_interval);
+    if (interval_us < 0) {
+        interval_us = 0;
+    }
+    struct timespec req;
+    req.tv_sec = interval_us / 1000000;
+    req.tv_nsec = (interval_us % 1000000) * 1000;
+
     while (Sample_Enabled(self)) {
         self->sampling_times++;
         Py_BEGIN_ALLOW_THREADS;
-        // allow dynamic updates of the sampling interval
-        struct timespec req = {.tv_sec = 0, .tv_nsec = nsec};
         int ret = nanosleep(&req, NULL);
         if (ret != 0) {
             perror("telexsys: nanosleep error");
         }
         Py_END_ALLOW_THREADS;
+        if (!Sample_Enabled(self)) {
+            break;
+        }
         Telex_time sampler_start = unix_micro_time();
-        PyObject* frames = _PyThread_CurrentFrames();  // New reference
-        if (frames == NULL) {
-            PyErr_Format(PyExc_RuntimeError,
-                         "telexsys: _PyThread_CurrentFrames() failed");
+        ENABLE_SAMPLING(self);
+        SampleWalkCtx wctx;
+        wctx.sampler = self;
+        build_sample_config(self, &wctx.cfg);
+        int walk_rc = telex_walk_all_threads(NULL,
+                                             self->sampling_tid,
+                                             wctx.cfg.tree_mode,
+                                             on_thread_stack_fast,
+                                             on_thread_stack_cold,
+                                             &wctx);
+        release_sample_config(&wctx.cfg);
+        DISABLE_SAMPLING(self);
+        if (walk_rc < 0) {
             return NULL;
         }
-        PyObject* threads = PyObject_CallMethod(threading,
-                                                "enumerate",
-                                                NULL);  // New reference
-        if (threads == NULL) {
-            PyErr_SetString(PyExc_RuntimeError,
-                            "telexsys: threading.enumerate() failed");
-            Py_DECREF(frames);
-            goto error;
-        }
-        // iterate over frames
-        PyObject* key = NULL;
-        PyObject* value = NULL;
-        Py_ssize_t pos = 0;
-        while (PyDict_Next(frames, &pos, &key, &value)) {
-            // key is a thread id
-            // value is a frame object
-            unsigned long tid = PyLong_AsUnsignedLong(key);
-            if (PyErr_Occurred()) {
-                Py_DECREF(frames);
-                Py_DECREF(threads);
-                goto error;
-            }
-            // ignore self
-            if (tid == self->sampling_tid) {
-                continue;
-            }
-            PyObject* name = get_thread_name(threads, key);
-            if (name == NULL) {
-                // Error occurred in get_thread_name
-                Py_DECREF(frames);
-                Py_DECREF(threads);
-                goto error;
-            }
-            Py_ssize_t size =
-                snprintf(buf, buf_size, "%s;", PyUnicode_AsUTF8(name));
-            Py_DECREF(name);
-            int overflow = call_stack(
-                self, (PyFrameObject*)value, buf + size, buf_size - size);
-            if (overflow) {
-                Py_DECREF(frames);
-                Py_DECREF(threads);
-                goto error;
-            }
-            if (has_content_after_thread_name(buf, size)) {
-                AddCallStack(self->tree, buf);
-            }
-        }
-        Py_DECREF(frames);
-        Py_DECREF(threads);
         Telex_time sampler_end = unix_micro_time();
         self->acc_sampling_time += sampler_end - sampler_start;
         if (CHECK_FALG(self, VERBOSE)) {
             printf("Telexsys Debug Info: sampling cnt: %ld, interval: %ld, "
-                   "overhead time: %llu stack: "
-                   "%s\n",
+                   "overhead time: %llu us\n",
                    self->sampling_times,
                    PyLong_AsLong(self->sampling_interval),
-                   sampler_end - sampler_start,
-                   buf);
+                   sampler_end - sampler_start);
         }
     }
-    free(buf);
-    Py_DECREF(threading);
     Telex_time sampling_end = unix_micro_time();
     self->life_time = sampling_end - sampling_start;
     Py_RETURN_NONE;
-
-error:
-    free(buf);
-    Py_DECREF(threading);
-    return NULL;
 }
 
 PyDoc_STRVAR(_sampling_routine_doc,
@@ -579,11 +374,13 @@ PyDoc_STRVAR(_sampling_routine_doc,
 
 static PyObject*
 Sampler_clear_tree(SamplerObject* self, PyObject* Py_UNUSED(ignore)) {
-    if (self->tree) {
-        FreeTree(self->tree);
-        self->tree = NewTree();
-        if (!self->tree) {
-            PyErr_SetString(PyExc_RuntimeError, "Failed to create StackTree");
+    if (SAMPLING_ENABLED(self)) {
+        PyErr_SetString(PyExc_RuntimeError,
+                        "Cannot clear sampler while actively sampling");
+        return NULL;
+    }
+    if (self->store) {
+        if (fast_store_clear(self->store) < 0) {
             return NULL;
         }
     }
@@ -596,22 +393,67 @@ static PyObject*
 Sampler_save(SamplerObject* self, PyObject* const* args, Py_ssize_t nargs) {
     if (nargs != 1) {
         PyErr_SetString(PyExc_TypeError, "save() takes exactly one argument");
+        return NULL;
     }
     PyObject* filename = args[0];
     if (!PyUnicode_Check(filename)) {
         PyErr_SetString(PyExc_TypeError, "filename must be a string");
+        return NULL;
     }
-    Dump(self->tree, PyUnicode_AsUTF8(filename));
+    if (fast_store_dump_file(self->store, filename) < 0) {
+        return NULL;
+    }
     Py_RETURN_NONE;
 }
 
 
 static PyObject*
 Sampler_dumps(SamplerObject* self, PyObject* Py_UNUSED(ignore)) {
-    char* buf = Dumps(self->tree);
+    char* buf = fast_store_dumps(self->store);
+    if (buf == NULL) {
+        return NULL;
+    }
     PyObject* result = PyUnicode_FromString(buf);
     free(buf);
     return result;
+}
+
+static PyObject*
+Sampler_dump_flamegraph_payload(SamplerObject* self,
+                                PyObject* args,
+                                PyObject* kwargs) {
+    const char* site_path = "";
+    const char* work_dir = "";
+    const char* package_path = "";
+    const char* telex_pkg_dir = "";
+    int full_path = 0;
+    const char* pid_prefix = "";
+    static char* kwlist[] = {"site_path",
+                             "work_dir",
+                             "package_path",
+                             "telex_pkg_dir",
+                             "full_path",
+                             "pid_prefix",
+                             NULL};
+    if (!PyArg_ParseTupleAndKeywords(args,
+                                     kwargs,
+                                     "|ssssps",
+                                     kwlist,
+                                     &site_path,
+                                     &work_dir,
+                                     &package_path,
+                                     &telex_pkg_dir,
+                                     &full_path,
+                                     &pid_prefix)) {
+        return NULL;
+    }
+    return fast_store_dump_flamegraph_json(self->store,
+                                           site_path,
+                                           work_dir,
+                                           package_path,
+                                           telex_pkg_dir,
+                                           full_path,
+                                           pid_prefix);
 }
 
 static PyObject*
@@ -668,6 +510,12 @@ static PyMethodDef Sampler_methods[] = {
         "Dumps the stack tree to a string",
     },
     {
+        "dump_flamegraph_payload",
+        (PyCFunction)(void (*)(void))Sampler_dump_flamegraph_payload,
+        METH_VARARGS | METH_KEYWORDS,
+        "Directly serialize the stack tree into compact FlameGraph v2 JSON payload",
+    },
+    {
         "enabled",
         (PyCFunction)Sampler_get_enabled,
         METH_NOARGS,
@@ -693,6 +541,11 @@ static int
 Sampler_set_sampling_interval(SamplerObject* self,
                               PyObject* value,
                               void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete sampling_interval attribute");
+        return -1;
+    }
     if (!PyLong_Check(value)) {
         PyErr_SetString(PyExc_TypeError,
                         "sampling_interval must be an integer");
@@ -700,7 +553,12 @@ Sampler_set_sampling_interval(SamplerObject* self,
     }
 
     long interval = PyLong_AsLong(value);
-    if (interval < 0 || PyErr_Occurred()) {
+    if (interval == -1 && PyErr_Occurred()) {
+        return -1;
+    }
+    if (interval < 0) {
+        PyErr_SetString(PyExc_ValueError,
+                        "sampling_interval must be non-negative");
         return -1;
     }
 
@@ -756,6 +614,10 @@ static int
 Sampler_set_debug(SamplerObject* self,
                   PyObject* value,
                   void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError, "Cannot delete debug attribute");
+        return -1;
+    }
     if (!PyBool_Check(value)) {
         PyErr_SetString(PyExc_TypeError, "debug must be a bool");
         return -1;
@@ -777,7 +639,7 @@ Sampler_get_sampling_times(SamplerObject* self, void* Py_UNUSED(closure)) {
 
 static PyObject*
 Sampler_get_ignore_frozen(SamplerObject* self, void* Py_UNUSED(closure)) {
-    if (DEBUG_ENABLED(self)) {
+    if (IGNORE_FROZEN_ENABLED(self)) {
         Py_RETURN_TRUE;
     }
     Py_RETURN_FALSE;
@@ -788,6 +650,11 @@ static int
 Sampler_set_ignore_frozen(SamplerObject* self,
                           PyObject* value,
                           void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete ignore_frozen attribute");
+        return -1;
+    }
     if (!PyBool_Check(value)) {
         PyErr_Format(PyExc_TypeError, "ignore_frozen must be a bool");
         return -1;
@@ -797,12 +664,13 @@ Sampler_set_ignore_frozen(SamplerObject* self,
     } else {
         DISABLE_IGNORE_FROZEN(self);
     }
+    fast_store_invalidate_stack_cache(self->store);
     return 0;
 }
 
 static PyObject*
 Sampler_get_ignore_self(SamplerObject* self, void* Py_UNUSED(closure)) {
-    if (ENABLE_IGNORE_SELF(self)) {
+    if (IGNORE_SELF_ENABLED(self)) {
         Py_RETURN_TRUE;
     }
     Py_RETURN_FALSE;
@@ -813,6 +681,11 @@ static int
 Sampler_set_ignore_self(SamplerObject* self,
                         PyObject* value,
                         void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete ignore_self attribute");
+        return -1;
+    }
     if (!PyBool_Check(value)) {
         PyErr_Format(PyExc_TypeError, "ignore_self must be a bool");
         return -1;
@@ -822,13 +695,14 @@ Sampler_set_ignore_self(SamplerObject* self,
     } else {
         DISABLE_IGNORE_SELF(self);
     }
+    fast_store_invalidate_stack_cache(self->store);
     return 0;
 }
 
 
 static PyObject*
 Sampler_get_tree_mode(SamplerObject* self, void* Py_UNUSED(closure)) {
-    if (ENABLE_TREE_MODE(self)) {
+    if (TREE_MODE_ENABLED(self)) {
         Py_RETURN_TRUE;
     }
     Py_RETURN_FALSE;
@@ -839,6 +713,11 @@ static int
 Sampler_set_tree_mode(SamplerObject* self,
                       PyObject* value,
                       void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete tree_mode attribute");
+        return -1;
+    }
     if (!PyBool_Check(value)) {
         PyErr_Format(PyExc_TypeError, "tree_mode must be a bool");
         return -1;
@@ -848,6 +727,7 @@ Sampler_set_tree_mode(SamplerObject* self,
     } else {
         DISABLE_TREE_MODE(self);
     }
+    fast_store_invalidate_stack_cache(self->store);
     return 0;
 }
 
@@ -865,6 +745,11 @@ static int
 Sampler_set_focus_mode(SamplerObject* self,
                        PyObject* value,
                        void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete focus_mode attribute");
+        return -1;
+    }
     if (!PyBool_Check(value)) {
         PyErr_Format(PyExc_TypeError, "focus_mode must be a bool");
         return -1;
@@ -874,16 +759,18 @@ Sampler_set_focus_mode(SamplerObject* self,
     } else {
         DISABLE_FOCUS_MODE(self);
     }
+    fast_store_invalidate_stack_cache(self->store);
     return 0;
 }
 
 
 static PyObject*
 Sampler_get_regex_patterns(SamplerObject* self, void* Py_UNUSED(closure)) {
-    if (self->regex_patterns == NULL) {
+    if (self->regex_tuple == NULL) {
         Py_RETURN_NONE;
     }
-    return Py_NewRef(self->regex_patterns);
+    // Return a fresh list copy so external mutation cannot corrupt C state
+    return PySequence_List(self->regex_tuple);
 }
 
 
@@ -891,15 +778,30 @@ static int
 Sampler_set_regex_patterns(SamplerObject* self,
                            PyObject* value,
                            void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete regex_patterns attribute");
+        return -1;
+    }
     if (value != Py_None && !PyList_Check(value)) {
         PyErr_SetString(PyExc_TypeError,
                         "regex_patterns must be a list or None");
         return -1;
     }
 
-    Py_XINCREF(value);
-    Py_CLEAR(self->regex_patterns);
-    self->regex_patterns = value;
+    PyObject* new_tuple = NULL;
+    if (value != Py_None) {
+        new_tuple = PySequence_Tuple(value);
+        if (new_tuple == NULL) {
+            return -1;
+        }
+    }
+    // Invalidate caches BEFORE dropping old_tuple so any pattern __del__
+    // callback cannot observe new regex_tuple with stale epochs/caches.
+    PyObject* old_tuple = self->regex_tuple;
+    self->regex_tuple = new_tuple;
+    fast_store_invalidate_regex(self->store);
+    Py_XDECREF(old_tuple);
 
     return 0;
 }
@@ -1000,33 +902,21 @@ static PyGetSetDef Sampler_getset[] = {
     {NULL, NULL, NULL, NULL, NULL}  // Sentinel
 };
 
-// implement tarverse
+// implement traverse
 static int
 Sampler_traverse(SamplerObject* self, visitproc visit, void* arg) {
     Py_VISIT(self->sampling_thread);
     Py_VISIT(self->sampling_interval);
-    Py_VISIT(self->regex_patterns);
+    Py_VISIT(self->regex_tuple);
+    Py_VISIT(self->active_dict);
+    Py_VISIT(self->limbo_dict);
+    if (self->store) {
+        int res = fast_store_traverse(self->store, visit, arg);
+        if (res != 0) {
+            return res;
+        }
+    }
     return 0;
-}
-
-
-static void
-Sampler_dealloc(SamplerObject* self) {
-    Py_CLEAR(self->sampling_thread);
-    Py_CLEAR(self->sampling_interval);
-    Py_CLEAR(self->regex_patterns);
-    if (self->std_path) {
-        free(self->std_path);
-        self->std_path = NULL;
-    }
-    if (self->std_realpath) {
-        free(self->std_realpath);
-        self->std_realpath = NULL;
-    }
-    if (self->tree) {
-        FreeTree(self->tree);
-    }
-    Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 
@@ -1034,7 +924,9 @@ static int
 Sampler_clear(SamplerObject* self) {
     Py_CLEAR(self->sampling_thread);
     Py_CLEAR(self->sampling_interval);
-    Py_CLEAR(self->regex_patterns);
+    Py_CLEAR(self->regex_tuple);
+    Py_CLEAR(self->active_dict);
+    Py_CLEAR(self->limbo_dict);
     if (self->std_path) {
         free(self->std_path);
         self->std_path = NULL;
@@ -1043,13 +935,23 @@ Sampler_clear(SamplerObject* self) {
         free(self->std_realpath);
         self->std_realpath = NULL;
     }
-    if (self->tree) {
-        FreeTree(self->tree);
-        self->tree = NULL;
+    // Detach self->store BEFORE fast_store_free so re-entrant GC traverse sees NULL
+    FastStackStore* st = self->store;
+    self->store = NULL;
+    if (st) {
+        fast_store_free(st);
     }
     self->sampling_times = 0;
     self->acc_sampling_time = 0;
     return 0;
+}
+
+
+static void
+Sampler_dealloc(SamplerObject* self) {
+    PyObject_GC_UnTrack(self);
+    Sampler_clear(self);
+    Py_TYPE(self)->tp_free((PyObject*)self);
 }
 
 
@@ -1061,9 +963,12 @@ Sampler_new(PyTypeObject* type,
     self = (SamplerObject*)type->tp_alloc(type, 0);
     if (self != NULL) {
         self->sampling_thread = NULL;
-        self->regex_patterns = NULL;
+        self->regex_tuple = NULL;
         self->std_path = NULL;
         self->std_realpath = NULL;
+        self->active_dict = NULL;
+        self->limbo_dict = NULL;
+        self->store = NULL;
         self->sampling_interval = PyLong_FromLong(10000);  // 10ms
         if (!self->sampling_interval) {
             Py_DECREF(self);
@@ -1071,10 +976,10 @@ Sampler_new(PyTypeObject* type,
                             "Failed to initialize sampling_interval");
             return NULL;
         }
-        self->tree = NewTree();
-        if (!self->tree) {
+        self->store = fast_store_new();
+        if (!self->store) {
             Py_DECREF(self);
-            PyErr_SetString(PyExc_RuntimeError, "Failed to create StackTree");
+            PyErr_SetString(PyExc_RuntimeError, "Failed to create StackStore");
             return NULL;
         }
 
@@ -1087,6 +992,7 @@ Sampler_new(PyTypeObject* type,
             return NULL;
         }
         self->std_realpath = init_std_realpath(self->std_path);
+        init_threading_dicts(self, NULL);
 
         return (PyObject*)self;
     }
@@ -1114,7 +1020,7 @@ static PyType_Spec sampler_spec = {
 
 static PyObject*
 AsyncSampler_get_sampling_tid(SamplerObject* self, void* Py_UNUSED(closure)) {
-    return PyLong_FromLong(self->sampling_tid);
+    return PyLong_FromUnsignedLong(self->sampling_tid);
 }
 
 
@@ -1122,13 +1028,18 @@ static int
 AsyncSampler_set_sampling_tid(SamplerObject* self,
                               PyObject* value,
                               void* Py_UNUSED(closure)) {
+    if (value == NULL) {
+        PyErr_SetString(PyExc_AttributeError,
+                        "Cannot delete sampling_tid attribute");
+        return -1;
+    }
     if (!PyLong_Check(value)) {
         PyErr_SetString(PyExc_TypeError, "sampling_tid must be an integer");
         return -1;
     }
 
-    long tid = PyLong_AsLong(value);
-    if (PyErr_Occurred()) {
+    unsigned long tid = PyLong_AsUnsignedLong(value);
+    if (tid == (unsigned long)-1 && PyErr_Occurred()) {
         return -1;
     }
     self->sampling_tid = tid;
@@ -1251,74 +1162,8 @@ static PyGetSetDef AsyncSampler_getset[] = {
 };
 
 
-// we can not call a python function to get the results, such as threading.enumerate()
-static PyObject*
-get_all_threads(PyObject* threading) {
-
-    PyObject *active = NULL, *limbo = NULL;
-    PyObject *active_values = NULL, *limbo_values = NULL;
-    PyObject *active_list = NULL, *limbo_list = NULL;
-    PyObject* result = NULL;
-
-    // threading._active
-    active = PyObject_GetAttrString(threading, "_active");
-    if (!active)
-        goto error;
-
-    // threading._limbo
-    limbo = PyObject_GetAttrString(threading, "_limbo");
-    if (!limbo)
-        goto error;
-
-    // _active.values()
-    active_values = PyObject_CallMethod(active, "values", NULL);
-    if (!active_values)
-        goto error;
-
-    // _limbo.values()
-    limbo_values = PyObject_CallMethod(limbo, "values", NULL);
-    if (!limbo_values)
-        goto error;
-
-    // list(_active.values())
-    active_list = PySequence_List(active_values);
-    if (!active_list)
-        goto error;
-
-    // list(_limbo.values())
-    limbo_list = PySequence_List(limbo_values);
-    if (!limbo_list)
-        goto error;
-
-    // result = active_list + limbo_list
-    result = PySequence_Concat(active_list, limbo_list);
-    if (!result)
-        goto error;
-
-    // clean up
-    Py_DECREF(active);
-    Py_DECREF(limbo);
-    Py_DECREF(active_values);
-    Py_DECREF(limbo_values);
-    Py_DECREF(active_list);
-    Py_DECREF(limbo_list);
-
-    return result;
-
-error:
-    Py_XDECREF(threading);
-    Py_XDECREF(active);
-    Py_XDECREF(limbo);
-    Py_XDECREF(active_values);
-    Py_XDECREF(limbo_values);
-    Py_XDECREF(active_list);
-    Py_XDECREF(limbo_list);
-    Py_XDECREF(result);
-    return NULL;
-}
-
-// we must ensure that do not eval PyFrames in AsyncSampler_async_routine
-// SIGPROF signal handler may be called before last call finished
+// Ultra-fast signal-driven sampling routine.
+// Uses zero-materialization frame walking + L1/L2 Complete-Stack Cache + FastTrie.
 static PyObject*
 AsyncSampler_async_routine(AsyncSamplerObject* self,
                            PyObject* const* args,
@@ -1330,19 +1175,14 @@ AsyncSampler_async_routine(AsyncSamplerObject* self,
         Py_RETURN_NONE;
     }
 
-    // Critical: Check if sampler is still enabled before processing
-    // This handles the race condition where:
-    // 1. stop() is called to disable sampling
-    // 2. But pending SIGPROF signals still arrive after stop()
-    // 3. This signal handler gets invoked on a shutting-down Python interpreter
-    // 4. Accessing frames during shutdown causes SIGSEGV
+    // Critical: ignore residual signals after stop()
     if (!Sample_Enabled(base)) {
-        // Sampler has been stopped, ignore this residual signal
         Py_RETURN_NONE;
     }
 
     ENABLE_SAMPLING(base);
     if (nargs != 2) {
+        DISABLE_SAMPLING(base);
         PyErr_Format(
             PyExc_TypeError,
             "async_routine() takes 2 positional arguments but %zd were given",
@@ -1350,145 +1190,57 @@ AsyncSampler_async_routine(AsyncSamplerObject* self,
         return NULL;
     }
     if (base->sampling_tid == 0) {
+        DISABLE_SAMPLING(base);
         PyErr_SetString(PyExc_RuntimeError, "AsyncSampler's tid is not set");
         return NULL;
     }
-    PyObject* threading = self->threading;
-    if (threading == NULL) {
+    if (self->threading == NULL) {
+        DISABLE_SAMPLING(base);
         PyErr_SetString(PyExc_ImportError, "Failed to import threading");
         return NULL;
     }
 
-    PyObject* main_frame = args[1];
-
-    const size_t buf_size = self->buf_size;
-    char* buf = self->buf;
+    PyObject* main_frame_obj = args[1];
+    PyFrameObject* main_frame = NULL;
+    if (main_frame_obj != NULL && main_frame_obj != Py_None) {
+        if (!PyFrame_Check(main_frame_obj)) {
+            DISABLE_SAMPLING(base);
+            PyErr_SetString(
+                PyExc_TypeError,
+                "async_routine() argument 2 must be a frame object or None");
+            return NULL;
+        }
+        main_frame = (PyFrameObject*)main_frame_obj;
+    }
 
     Telex_time sampling_start = unix_micro_time();
 
-    // Check again before accessing frames - sampler might have been stopped
     if (!Sample_Enabled(base)) {
         DISABLE_SAMPLING(base);
         Py_RETURN_NONE;
     }
 
-    PyObject* frames = _PyThread_CurrentFrames();  // New reference
-    if (frames == NULL) {
+    SampleWalkCtx wctx;
+    wctx.sampler = base;
+    build_sample_config(base, &wctx.cfg);
+
+    int walk_rc = telex_walk_all_threads(main_frame,
+                                         base->sampling_tid,
+                                         wctx.cfg.tree_mode,
+                                         on_thread_stack_fast,
+                                         on_thread_stack_cold,
+                                         &wctx);
+    release_sample_config(&wctx.cfg);
+    if (walk_rc < 0) {
         DISABLE_SAMPLING(base);
-        PyErr_Format(PyExc_RuntimeError,
-                     "telexsys: _PyThread_CurrentFrames() failed");
         return NULL;
     }
-
-    // Check again after _PyThread_CurrentFrames
-    if (!Sample_Enabled(base)) {
-        DISABLE_SAMPLING(base);
-        Py_DECREF(frames);
-        Py_RETURN_NONE;
-    }
-
-    if (main_frame) {
-        Py_ssize_t size = snprintf(buf, buf_size, "%s;", "MainThread");
-        int overflow = call_stack(
-            base, (PyFrameObject*)main_frame, buf + size, buf_size - size);
-        if (overflow) {
-            Py_XDECREF(frames);
-            return NULL;
-        }
-        if (has_content_after_thread_name(buf, size)) {
-            AddCallStack(base->tree, buf);
-        }
-    }
-    PyObject* threads = get_all_threads(threading);  // New reference
-    if (threads == NULL || PyErr_Occurred()) {
-        PyErr_Format(PyExc_RuntimeError, "telexsys: get_all_threads() failed");
-        Py_DECREF(frames);
-        return NULL;
-    }
-
-    // iterate over frames
-    PyObject* key = NULL;
-    PyObject* value = NULL;
-    Py_ssize_t pos = 0;
-    while (PyDict_Next(frames, &pos, &key, &value)) {
-        // Double-check: sampler might have been stopped during iteration
-        if (!Sample_Enabled(base)) {
-            DISABLE_SAMPLING(base);
-            Py_DECREF(frames);
-            Py_DECREF(threads);
-            Py_RETURN_NONE;
-        }
-
-        // key is a thread id
-        // value is a frame object
-        unsigned long tid = PyLong_AsUnsignedLong(key);
-        if (PyErr_Occurred()) {
-            goto error;
-        }
-        // ignore self
-        if (tid == base->sampling_tid) {
-            continue;
-        }
-        PyObject* name = get_thread_name(threads, key);
-        if (name == NULL) {
-            // Error occurred in get_thread_name
-            goto error;
-        }
-        if (name == (PyObject*)(void*)-1) {
-            // Thread may have exited but frame still exists (data race)
-            // Print error and skip this thread
-            PyErr_Print();
-            continue;
-        }
-
-        // Check again before processing this frame
-        if (!Sample_Enabled(base)) {
-            Py_DECREF(name);
-            DISABLE_SAMPLING(base);
-            Py_DECREF(frames);
-            Py_DECREF(threads);
-            Py_RETURN_NONE;
-        }
-
-        Py_ssize_t size =
-            snprintf(buf, buf_size, "%s;", PyUnicode_AsUTF8(name));
-        Py_DECREF(name);
-        int overflow = call_stack(
-            base, (PyFrameObject*)value, buf + size, buf_size - size);
-        if (overflow) {
-            goto error;
-        }
-        if (has_content_after_thread_name(buf, size)) {
-            AddCallStack(base->tree, buf);
-        }
-    }
-
-    Py_DECREF(frames);
-    Py_DECREF(threads);
-
-    // ====================== printf IS NOT async safe ======================
-    // if (CHECK_FALG(base, VERBOSE)) {
-    //     printf("Telexsys Debug Info: sampling cnt: %ld, interval: %ld, "
-    //            "overhead time: %llu stack: "
-    //            "%s\n",
-    //            base->sampling_times,
-    //            PyLong_AsLong(base->sampling_interval),
-    //            sampler_end - sampler_start,
-    //            buf);
-    // }
-    // =======================================================================
 
     Telex_time sampling_end = unix_micro_time();
     base->acc_sampling_time += sampling_end - sampling_start;
     base->sampling_times++;
     DISABLE_SAMPLING(base);
     Py_RETURN_NONE;
-
-error:
-    DISABLE_SAMPLING(base);
-    Py_XDECREF(frames);
-    Py_XDECREF(threads);
-    return NULL;
 }
 
 
@@ -1548,6 +1300,12 @@ static PyMethodDef AsyncSampler_methods[] = {
         "Dumps the stack tree to a string",
     },
     {
+        "dump_flamegraph_payload",
+        (PyCFunction)(void (*)(void))Sampler_dump_flamegraph_payload,
+        METH_VARARGS | METH_KEYWORDS,
+        "Directly serialize the stack tree into compact FlameGraph v2 JSON payload",
+    },
+    {
         "enabled",
         (PyCFunction)Sampler_get_enabled,  // share it
         METH_NOARGS,
@@ -1560,7 +1318,9 @@ static PyMethodDef AsyncSampler_methods[] = {
 static int
 AsyncSampler_clear(AsyncSamplerObject* self) {
     Py_CLEAR(self->base.sampling_interval);
-    Py_CLEAR(self->base.regex_patterns);
+    Py_CLEAR(self->base.regex_tuple);
+    Py_CLEAR(self->base.active_dict);
+    Py_CLEAR(self->base.limbo_dict);
     Py_CLEAR(self->threading);
     if (self->base.std_path) {
         free(self->base.std_path);
@@ -1570,13 +1330,11 @@ AsyncSampler_clear(AsyncSamplerObject* self) {
         free(self->base.std_realpath);
         self->base.std_realpath = NULL;
     }
-    if (self->base.tree) {
-        FreeTree(self->base.tree);
-        self->base.tree = NULL;
-    }
-    if (self->buf) {
-        free(self->buf);
-        self->buf = NULL;
+    // Detach self->base.store BEFORE fast_store_free so re-entrant GC traverse sees NULL
+    FastStackStore* st = self->base.store;
+    self->base.store = NULL;
+    if (st) {
+        fast_store_free(st);
     }
     return 0;
 }
@@ -1584,6 +1342,7 @@ AsyncSampler_clear(AsyncSamplerObject* self) {
 
 static void
 AsyncSampler_dealloc(AsyncSamplerObject* self) {
+    PyObject_GC_UnTrack(self);
     AsyncSampler_clear(self);
     Py_TYPE(self)->tp_free((PyObject*)self);
 }
@@ -1596,9 +1355,13 @@ AsyncSampler_new(PyTypeObject* type,
     self = (AsyncSamplerObject*)type->tp_alloc(type, 0);
     if (self != NULL) {
         self->base.sampling_tid = 0;
-        self->base.regex_patterns = NULL;
+        self->base.regex_tuple = NULL;
         self->base.std_path = NULL;
         self->base.std_realpath = NULL;
+        self->base.active_dict = NULL;
+        self->base.limbo_dict = NULL;
+        self->base.store = NULL;
+        self->threading = NULL;
         self->base.sampling_interval = PyLong_FromLong(10000);  // 10ms
         if (!self->base.sampling_interval) {
             Py_DECREF(self);
@@ -1606,10 +1369,10 @@ AsyncSampler_new(PyTypeObject* type,
                             "Failed to initialize sampling_interval");
             return NULL;
         }
-        self->base.tree = NewTree();
-        if (!self->base.tree) {
+        self->base.store = fast_store_new();
+        if (!self->base.store) {
             Py_DECREF(self);
-            PyErr_SetString(PyExc_RuntimeError, "Failed to create StackTree");
+            PyErr_SetString(PyExc_RuntimeError, "Failed to create StackStore");
             return NULL;
         }
 
@@ -1623,9 +1386,8 @@ AsyncSampler_new(PyTypeObject* type,
         }
         self->base.std_realpath = init_std_realpath(self->base.std_path);
 
-        self->buf_size = BUF_SIZE;
-        self->buf = malloc(self->buf_size);
         self->threading = PyImport_ImportModule("threading");
+        init_threading_dicts(&self->base, self->threading);
         return (PyObject*)self;
     }
     return NULL;
@@ -1635,10 +1397,16 @@ AsyncSampler_new(PyTypeObject* type,
 static int
 AsyncSampler_traverse(AsyncSamplerObject* self, visitproc visit, void* arg) {
     Py_VISIT(self->base.sampling_interval);
-    Py_VISIT(self->base.regex_patterns);
-    // we do need to visit self->base.sampling_thread
-    // we do use it in async profiler
+    Py_VISIT(self->base.regex_tuple);
+    Py_VISIT(self->base.active_dict);
+    Py_VISIT(self->base.limbo_dict);
     Py_VISIT(self->threading);
+    if (self->base.store) {
+        int res = fast_store_traverse(self->base.store, visit, arg);
+        if (res != 0) {
+            return res;
+        }
+    }
     return 0;
 }
 
@@ -2226,6 +1994,10 @@ static PyMethodDef telexsys_methods[] = {
 static int
 telexsys_exec(PyObject* m) {
     if (PyModule_AddStringConstant(m, "__version__", TELEXSYS_VERSION)) {
+        return -1;
+    }
+    if (PyModule_AddIntConstant(
+            m, "_INTERNAL_FRAMES_ACTIVE", TELEX_INTERNAL_FRAMES_ACTIVE)) {
         return -1;
     }
     TeleXSysState* state = PyModule_GetState(m);

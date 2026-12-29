@@ -5,13 +5,38 @@ from __future__ import annotations
 import threading
 from enum import Enum
 from types import FrameType
+from typing import TYPE_CHECKING
 
 from . import _telexsys  # type: ignore
 from ._telexsys import sched_yield, unix_micro_time
-from .monitor import TeleXMonitor
 from .sampler import TelexSysAsyncSampler, TelexSysAsyncWorkerSampler, TelexSysSampler
-from .shell import TeleXShell
 from .thread import in_main_thread
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .monitor import TeleXMonitor
+    from .shell import TeleXShell
+
+_LAZY_IMPORTS: dict[str, tuple[str, str]] = {
+    "TeleXMonitor": (".monitor", "TeleXMonitor"),
+    "TeleXShell": (".shell", "TeleXShell"),
+}
+
+
+def __getattr__(name: str):
+    if name in _LAZY_IMPORTS:
+        import importlib
+
+        mod_name, attr_name = _LAZY_IMPORTS[name]
+        module = importlib.import_module(mod_name, __name__)
+        value = getattr(module, attr_name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_LAZY_IMPORTS))
+
 
 __all__: list[str] = [
     "Profiler",
@@ -104,6 +129,8 @@ def install_monitor(
         TeleXMonitor: the monitor instance
         Call monitor.close() to stop the monitor.
     """
+    from .monitor import TeleXMonitor
+
     monitor = TeleXMonitor(port, host, log=log)
     if in_thread:
         monitor.run()

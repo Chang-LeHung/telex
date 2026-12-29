@@ -116,9 +116,31 @@ class TeleXSystem:
         if not self.profiling or self.profiler is None:  # pragma: no cover
             raise RuntimeError("Profiling not started or profiler is None")
 
-        lines = self.profiler.dumps().splitlines()
-
         site_path = site.getsitepackages()[0]
+        if not getattr(self.profiler, "_middleware", None) and hasattr(
+            self.profiler, "dump_flamegraph_payload"
+        ):
+            html_content, _ = FlameGraph.render_from_sampler(
+                self.profiler,
+                title=title,
+                command=" ".join([sys.executable, *sys.argv]),
+                site_path=site_path,
+                package_path=os.path.dirname(site_path),
+                work_dir=os.getcwd(),
+                full_path=True,
+                inverted=inverted,
+                interval=self.profiler.sampling_interval,
+                time_mode=self.profiler.time_mode,
+            )
+            with open(filename, "w", encoding="utf-8") as f:
+                f.write(html_content)
+            folded_filename = folded_filename or f"{filename}.folded"
+            if save_folded:
+                with open(folded_filename, "w", encoding="utf-8") as f:
+                    f.write(self.profiler.dumps())
+            return os.path.abspath(filename), os.path.abspath(folded_filename)
+
+        lines = self.profiler.dumps().splitlines()
         fg = FlameGraph(
             lines,
             title=title,

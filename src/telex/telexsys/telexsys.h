@@ -2,7 +2,7 @@
 #ifndef TelexSys_h
 #define TelexSys_h
 
-#include "tree.h"
+#include "fast_tree.h"
 #include <Python.h>
 #include <stdint.h>
 
@@ -74,7 +74,7 @@ typedef struct SamplerObject {
     PyObject_HEAD PyObject* sampling_thread;
     PyObject* sampling_interval;  // in microseconds
 
-    struct StackTree* tree;
+    struct FastStackStore* store;
     unsigned long sampling_tid;  // thread id of the sampling thread
     //  number of times the sampling thread has run
     unsigned long sampling_times;
@@ -86,9 +86,13 @@ typedef struct SamplerObject {
     Telex_time end_time;           // end time in microseconds
 
     // filtering options
-    PyObject* regex_patterns;  // list of compiled regex patterns
+    PyObject* regex_tuple;     // immutable tuple of compiled regex patterns (or NULL)
     char* std_path;            // path to Python stdlib from sysconfig
     char* std_realpath;        // resolved symlink realpath of std_path (if different)
+
+    // Cached references to threading._active and threading._limbo dicts
+    PyObject* active_dict;
+    PyObject* limbo_dict;
 
     uint32_t flags;
 } SamplerObject;
@@ -98,10 +102,7 @@ typedef struct AsyncSamplerObject {
     // ------------------------------------------------------
     // do not make any changes to the above field
     // start_time and end_time are now in the base SamplerObject
-    PyObject* threading;  // we can not import it in singal function
-    // log buffer, we can not allocate memory in singal function, malloc is not async safe.
-    char* buf;
-    Py_ssize_t buf_size;
+    PyObject* threading;  // cached threading module reference
 } AsyncSamplerObject;
 
 #ifdef __cplusplus

@@ -177,41 +177,139 @@ class ChromeTraceConverter:
 
     def convert_to_folded(self) -> dict[str, int]:
         """
-        Convert trace events to folded stack format.
+        Convert trace events to folded stack format using an O(N log N) sweep-line.
 
-        This method builds proper call stacks by analyzing event nesting.
-        Events are grouped by thread, sorted by time, and nested based on
-        their time ranges.
+        Events are grouped by (pid, tid), sorted by (start, -end), and nested via
+        an active-parent sweep-line that preserves exact containment semantics
+        (including identical (start, end) intervals and partial overlaps).
 
         Returns:
             Dictionary mapping folded stack lines to sample counts
         """
-        # Build call tree organized by thread
-        thread_events = self._build_call_tree()
+        # Lightweight tuple extraction per (pid, tid): (start, end, dur, full_name)
+        thread_events: dict[tuple[Any, Any], list[tuple[Any, Any, Any, str | None]]] = (
+            defaultdict(list)
+        )
+        for event in self.events:
+            if event.get("ph") != "X" or "dur" not in event:
+                continue
+            dur = event.get("dur", 0)
+            if dur <= 0:
+                continue
+            ts = event.get("ts", 0)
+            name = event.get("name")
+            if name is not None:
+                cat = event.get("cat", "")
+                full_name: str | None = f"{cat}::{name}" if cat else name
+            else:
+                full_name = None
+            thread_events[(event.get("pid", 0), event.get("tid", 0))].append(
+                (ts, ts + dur, dur, full_name)
+            )
 
-        # Process each thread's events
-        for (pid, tid), events in thread_events.items():
-            # Process each event
-            for i, event in enumerate(events):
-                duration = event.get("dur", 0)
-                if duration <= 0:
-                    continue
+        stacks = self.stacks
+        for (pid, tid), evs in thread_events.items():
+            evs.sort(key=lambda e: (e[0], -e[1]))
+            prefix = f"Process({pid});Thread({tid})"
+            n = len(evs)
 
-                # Build stack trace for this event
-                stack = self._build_stack_trace(events, i, event["start"])
+            # Active enclosing candidates ordered by (start, -end).
+            # When intervals are strictly nested (the 99% common case), active_ends
+            # is non-increasing so pop() is amortized O(1) and prefix_stack avoids
+            # repeated ";".join() work. If a partial overlap occurs, we seamlessly
+            # fall back to filtering active intervals while preserving exact parity.
+            active: list[tuple[Any, Any, str]] = []  # (start, end, full_name)
+            prefix_stack: list[str] = [prefix]
+            strictly_nested = True
 
-                if not stack:
-                    continue
+            i = 0
+            while i < n:
+                s0 = evs[i][0]
+                e0 = evs[i][1]
+                j = i + 1
+                while j < n and evs[j][0] == s0 and evs[j][1] == e0:
+                    j += 1
 
-                # Format the folded line
-                folded_line = self._format_stack_line(pid, tid, stack)
+                # Remove finished intervals (since all remaining events have dur > 0,
+                # any interval with end <= s0 can never enclose [s0, e0] or later)
+                if active:
+                    if strictly_nested:
+                        while active and active[-1][1] <= s0:
+                            active.pop()
+                            prefix_stack.pop()
+                    else:
+                        active = [a for a in active if a[1] > s0]
+                        if not active:
+                            strictly_nested = True
+                            prefix_stack = [prefix]
 
-                # Use duration as the sample count (rounded to nearest int)
-                # Duration is in microseconds, multiply by 100 for better visibility
-                count = max(1, round(duration * 100))
-                self.stacks[folded_line] += count
+                # Fast path: single event in group and strictly nested inside active[-1]
+                if j == i + 1:
+                    _, _, dur, fname = evs[i]
+                    if strictly_nested and (not active or active[-1][1] >= e0):
+                        if dur > 0:
+                            if fname:
+                                line = f"{prefix_stack[-1]};{fname}"
+                                stacks[line] += max(1, round(dur * 100))
+                            elif active:
+                                stacks[prefix_stack[-1]] += max(1, round(dur * 100))
+                        if fname:
+                            active.append((s0, e0, fname))
+                            prefix_stack.append(f"{prefix_stack[-1]};{fname}")
+                    else:
+                        # Partial overlap detected (e0 > some active end, yet end >= s0)
+                        strictly_nested = False
+                        if dur > 0:
+                            enclosing = [a[2] for a in active if a[1] >= e0]
+                            if fname:
+                                enclosing.append(fname)
+                            if enclosing:
+                                line = f"{prefix};{';'.join(enclosing)}"
+                                stacks[line] += max(1, round(dur * 100))
+                        if fname:
+                            active.append((s0, e0, fname))
+                else:
+                    # Group of identical (s0, e0) intervals (mutually enclosing)
+                    if strictly_nested and (not active or active[-1][1] >= e0):
+                        base_prefix = prefix_stack[-1]
+                        base_has_parents = bool(active)
+                    else:
+                        strictly_nested = False
+                        base_parents = [a[2] for a in active if a[1] >= e0]
+                        base_has_parents = bool(base_parents)
+                        base_prefix = (
+                            f"{prefix};{';'.join(base_parents)}"
+                            if base_parents
+                            else prefix
+                        )
 
-        return self.stacks
+                    group = evs[i:j]
+                    group_names = [g[3] for g in group]
+                    for k_idx, (_, _, dur, fname) in enumerate(group):
+                        if dur <= 0:
+                            continue
+                        extra = [
+                            mname
+                            for m_idx, mname in enumerate(group_names)
+                            if m_idx != k_idx and mname
+                        ]
+                        if fname:
+                            extra.append(fname)
+                        if extra:
+                            line = f"{base_prefix};{';'.join(extra)}"
+                            stacks[line] += max(1, round(dur * 100))
+                        elif base_has_parents:
+                            stacks[base_prefix] += max(1, round(dur * 100))
+
+                    for _, _, _, fname in group:
+                        if fname:
+                            active.append((s0, e0, fname))
+                            if strictly_nested:
+                                prefix_stack.append(f"{prefix_stack[-1]};{fname}")
+
+                i = j
+
+        return stacks
 
     def save_folded(self, output_file: str) -> None:
         """
@@ -477,13 +575,12 @@ def main():
             try:
                 from telex.flamegraph import FlameGraph
 
-                # Read the folded file
-                with open(output_file, encoding="utf-8") as f:
-                    lines = f.readlines()
+                # Build FlameGraph directly from in-memory stacks (no disk round-trip)
+                lines = [f"{s} {c}" for s, c in sorted(stacks.items())]
 
                 if args.verbose:
                     console.print(
-                        f"[green]✓[/green] Read [bold cyan]{len(lines)}"
+                        f"[green]✓[/green] Prepared [bold cyan]{len(lines)}"
                         f"[/bold cyan] folded stack lines"
                     )
 

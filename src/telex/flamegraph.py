@@ -137,6 +137,9 @@ class FlameGraph:
         self.max_depth = 0
         self._html_generated = False
         self._cached_html = ""
+        self._cached_html_key: tuple[Any, ...] | None = None
+        self._cached_graph: tuple[list[dict[str, Any]], list[Any] | None] | None = None
+        self._cached_graph_key: tuple[str, str] | None = None
         self._file_cat_cache: dict[str, str] = {}
 
     def _parse_input(self) -> None:
@@ -152,6 +155,14 @@ class FlameGraph:
         self.max_depth = 0
         self._html_generated = False
         self._cached_html = ""
+        self._cached_html_key = None
+        self._cached_graph = None
+        self._cached_graph_key = None
+        self._file_cat_cache.clear()
+
+        stacks = self.stacks
+        total_samples = 0
+        max_depth = 0
 
         for line in self.lines:
             line = line.strip()
@@ -178,11 +189,14 @@ class FlameGraph:
                 print(f"Invalid line(ignored): {line}", file=sys.stderr)
                 continue
 
-            frames = stack.split(";")
+            depth = stack.count(";") + 1
+            stacks[stack] += count
+            total_samples += count
+            if depth > max_depth:
+                max_depth = depth
 
-            self.stacks[stack] += count
-            self.total_samples += count
-            self.max_depth = max(self.max_depth, len(frames))
+        self.total_samples = total_samples
+        self.max_depth = max_depth
 
     def parse_input(self) -> None:
         """Public interface for parsing input."""
@@ -334,46 +348,73 @@ class FlameGraph:
             "cat": cat,
         }
 
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize the parsed flame graph into the compact v2 JSON data format."""
-        root = self._build_call_tree()
+    @staticmethod
+    def _clone_encoded_tree(tree: list[Any] | None) -> list[Any] | None:
+        """Iteratively clone an encoded v2 tree to prevent external mutation aliasing."""
+        if tree is None:
+            return None
+        root_copy: list[Any] = [tree[0], tree[1], tree[2]]
+        stack: list[tuple[list[Any], list[Any]]] = [(tree, root_copy)]
+        while stack:
+            src, dst = stack.pop()
+            if len(src) > 3:
+                dst_kids: list[Any] = []
+                for ch in src[3]:
+                    ch_copy: list[Any] = [ch[0], ch[1], ch[2]]
+                    dst_kids.append(ch_copy)
+                    if len(ch) > 3:
+                        stack.append((ch, ch_copy))
+                dst.append(dst_kids)
+        return root_copy
 
-        frames: list[dict[str, Any]] = []
-        frame_index: dict[tuple[str, int], int] = {}
+    def _build_payload(self, *, copy_graph: bool) -> dict[str, Any]:
+        graph_key = (self.work_dir, self.package_path)
+        if self._cached_graph is not None and self._cached_graph_key == graph_key:
+            frames, encoded_tree = self._cached_graph
+        else:
+            if self._cached_graph_key != graph_key:
+                self._file_cat_cache.clear()
+            root = self._build_call_tree()
 
-        def intern_frame(raw: str, depth: int) -> int:
-            # Depth bucket distinguishes root (0), top-level (1), and deeper (2)
-            depth_bucket = 0 if depth == 0 else (1 if depth == 1 else 2)
-            key = (raw, depth_bucket)
-            idx = frame_index.get(key)
-            if idx is None:
-                idx = len(frames)
-                frame_index[key] = idx
-                frames.append(self._parse_frame(raw, depth))
-            return idx
+            frames = []
+            frame_index: dict[tuple[str, int], int] = {}
 
-        # Iterative tree serialization to avoid RecursionError on deep stacks
-        encoded_tree: list[Any] | None = None
-        if root.total > 0:
-            root_fid = intern_frame(root.name, root.depth)
-            encoded_tree = [root_fid, root.total, root.self_samples]
-            stack: list[tuple[FlameGraph.Node, list[Any]]] = [(root, encoded_tree)]
-            while stack:
-                curr_node, curr_encoded = stack.pop()
-                if not curr_node.children:
-                    continue
-                encoded_children: list[Any] = []
-                child_pairs: list[tuple[FlameGraph.Node, list[Any]]] = []
-                for ch in curr_node.children.values():
-                    ch_fid = intern_frame(ch.name, ch.depth)
-                    ch_encoded: list[Any] = [ch_fid, ch.total, ch.self_samples]
-                    encoded_children.append(ch_encoded)
-                    if ch.children:
-                        child_pairs.append((ch, ch_encoded))
-                curr_encoded.append(encoded_children)
-                # Push in reverse order to preserve left-to-right frame interning order
-                for pair in reversed(child_pairs):
-                    stack.append(pair)
+            def intern_frame(raw: str, depth: int) -> int:
+                # Depth bucket distinguishes root (0), top-level (1), and deeper (2)
+                depth_bucket = 0 if depth == 0 else (1 if depth == 1 else 2)
+                key = (raw, depth_bucket)
+                idx = frame_index.get(key)
+                if idx is None:
+                    idx = len(frames)
+                    frame_index[key] = idx
+                    frames.append(self._parse_frame(raw, depth))
+                return idx
+
+            # Iterative tree serialization to avoid RecursionError on deep stacks
+            encoded_tree = None
+            if root.total > 0:
+                root_fid = intern_frame(root.name, root.depth)
+                encoded_tree = [root_fid, root.total, root.self_samples]
+                stack: list[tuple[FlameGraph.Node, list[Any]]] = [(root, encoded_tree)]
+                while stack:
+                    curr_node, curr_encoded = stack.pop()
+                    if not curr_node.children:
+                        continue
+                    encoded_children: list[Any] = []
+                    child_pairs: list[tuple[FlameGraph.Node, list[Any]]] = []
+                    for ch in curr_node.children.values():
+                        ch_fid = intern_frame(ch.name, ch.depth)
+                        ch_encoded: list[Any] = [ch_fid, ch.total, ch.self_samples]
+                        encoded_children.append(ch_encoded)
+                        if ch.children:
+                            child_pairs.append((ch, ch_encoded))
+                    curr_encoded.append(encoded_children)
+                    # Push in reverse order to preserve left-to-right interning order
+                    for pair in reversed(child_pairs):
+                        stack.append(pair)
+
+            self._cached_graph = (frames, encoded_tree)
+            self._cached_graph_key = graph_key
 
         try:
             from ._telexsys import __version__ as telex_version
@@ -400,6 +441,13 @@ class FlameGraph:
             "generated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
 
+        if copy_graph:
+            return {
+                "version": self.SCHEMA_VERSION,
+                "meta": meta,
+                "frames": [dict(f) for f in frames],
+                "tree": self._clone_encoded_tree(encoded_tree),
+            }
         return {
             "version": self.SCHEMA_VERSION,
             "meta": meta,
@@ -407,38 +455,135 @@ class FlameGraph:
             "tree": encoded_tree,
         }
 
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize the parsed flame graph into the compact v2 JSON data format."""
+        return self._build_payload(copy_graph=True)
+
     def _get_template(self) -> str:
         """Return the cached self-contained HTML report template."""
         return _load_html_template()
 
-    def generate_html(self) -> str:
-        """Generate a self-contained interactive HTML flame graph report."""
-        if self._html_generated:
-            return self._cached_html
+    @staticmethod
+    def _escape_script_json(raw_json: str) -> str:
+        """Escape HTML-significant chars and JS separators for safe <script> embedding."""
+        if "&" in raw_json:
+            raw_json = raw_json.replace("&", "\\u0026")
+        if "<" in raw_json:
+            raw_json = raw_json.replace("<", "\\u003c")
+        if ">" in raw_json:
+            raw_json = raw_json.replace(">", "\\u003e")
+        if "\u2028" in raw_json:
+            raw_json = raw_json.replace("\u2028", "\\u2028")
+        if "\u2029" in raw_json:
+            raw_json = raw_json.replace("\u2029", "\\u2029")
+        return raw_json
 
-        payload = self.to_dict()
-        raw_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        # Escape HTML-significant chars and JS line separators for safe <script> embedding
-        json_data = (
-            raw_json.replace("&", "\\u0026")
-            .replace("<", "\\u003c")
-            .replace(">", "\\u003e")
-            .replace("\u2028", "\\u2028")
-            .replace("\u2029", "\\u2029")
-        )
-
-        orientation = "inverted" if self.inverted else "standard"
+    @classmethod
+    def _render_template(cls, title: str, inverted: bool, json_data: str) -> str:
+        orientation = "inverted" if inverted else "standard"
         replacements = {
             "__TELEX_ORIENTATION__": orientation,
-            "__TELEX_TITLE__": html.escape(self.title),
+            "__TELEX_TITLE__": html.escape(title),
             "__TELEX_DATA_JSON__": json_data,
         }
-        template = self._get_template()
-        rendered = _TEMPLATE_PLACEHOLDER_RE.sub(
-            lambda m: replacements[m.group(0)], template
+        template = _load_html_template()
+        return _TEMPLATE_PLACEHOLDER_RE.sub(lambda m: replacements[m.group(0)], template)
+
+    @classmethod
+    def render_from_sampler(
+        cls,
+        sampler: Any,
+        *,
+        height: int = 20,
+        width: int = 1200,
+        minwidth: float = 0.1,
+        title: str = "TeleX Flame Graph",
+        countname: str = "samples",
+        command: str = "",
+        site_path: str = "",
+        package_path: str = "",
+        work_dir: str = "",
+        full_path: bool = False,
+        inverted: bool = False,
+        interval: int | None = None,
+        time_mode: str | None = None,
+        pid_prefix: str = "",
+    ) -> tuple[str, int]:
+        """Directly render interactive HTML from a C sampler without text round-trip.
+
+        Returns:
+            Tuple of (rendered_html, total_samples).
+        """
+        frames_tree_json, total_samples, max_depth, unique_stacks, unique_frames = (
+            sampler.dump_flamegraph_payload(
+                site_path=site_path,
+                work_dir=work_dir,
+                package_path=package_path,
+                telex_pkg_dir=_TELEX_PKG_DIR,
+                full_path=full_path,
+                pid_prefix=pid_prefix,
+            )
         )
 
+        try:
+            from ._telexsys import __version__ as telex_version
+        except Exception:  # pragma: no cover
+            telex_version = ""
+
+        meta = {
+            "title": title,
+            "countname": countname,
+            "command": command,
+            "package_path": package_path,
+            "work_dir": work_dir,
+            "inverted": inverted,
+            "width": width,
+            "height": height,
+            "minwidth": minwidth,
+            "total_samples": total_samples,
+            "max_depth": max_depth,
+            "unique_stacks": unique_stacks,
+            "unique_frames": unique_frames,
+            "interval_us": interval,
+            "time_mode": time_mode,
+            "telex_version": telex_version,
+            "generated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        meta_json = cls._escape_script_json(
+            json.dumps(meta, ensure_ascii=False, separators=(",", ":"))
+        )
+        # frames_tree_json is already HTML-safe compact JSON: {"frames":[...],"tree":...}
+        json_data = (
+            f'{{"version":{cls.SCHEMA_VERSION},"meta":{meta_json},{frames_tree_json[1:]}'
+        )
+        rendered = cls._render_template(title, inverted, json_data)
+        return rendered, total_samples
+
+    def generate_html(self) -> str:
+        """Generate a self-contained interactive HTML flame graph report."""
+        html_key = (
+            self.title,
+            self.inverted,
+            self.width,
+            self.height,
+            self.minwidth,
+            self.countname,
+            self.command,
+            self.package_path,
+            self.work_dir,
+            self.interval,
+            self.time_mode,
+        )
+        if self._html_generated and self._cached_html_key == html_key:
+            return self._cached_html
+
+        payload = self._build_payload(copy_graph=False)
+        raw_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        json_data = self._escape_script_json(raw_json)
+        rendered = self._render_template(self.title, self.inverted, json_data)
+
         self._cached_html = rendered
+        self._cached_html_key = html_key
         self._html_generated = True
         return self._cached_html
 
@@ -460,16 +605,46 @@ def _strip_dir_prefix(item: str, prefix: str) -> str:
 def process_stack_trace(lines: list[str], site_path: str, work_dir: str) -> list[str]:
     res: list[str] = []
     base_dir = os.path.dirname(site_path.rstrip("/\\")) if site_path else ""
+    site_clean = site_path.rstrip("/\\") if site_path else ""
+    work_clean = work_dir.rstrip("/\\") if work_dir else ""
+    base_clean = base_dir.rstrip("/\\") if base_dir else ""
+    site_slash = site_clean + "/" if site_clean else ""
+    site_bslash = site_clean + "\\" if site_clean else ""
+    work_slash = work_clean + "/" if work_clean else ""
+    work_bslash = work_clean + "\\" if work_clean else ""
+    base_slash = base_clean + "/" if base_clean else ""
+    base_bslash = base_clean + "\\" if base_clean else ""
+    site_len = len(site_slash)
+    work_len = len(work_slash)
+    base_len = len(base_slash)
+
+    # Deduplicate frame stripping across repeated frames (~10x-20x speedup)
+    frame_cache: dict[str, str] = {}
+
     for line in lines:
         line = line.strip()
         if not line:  # pragma: no cover
             continue
-        t = []
+        t: list[str] = []
         for item in line.split(";"):
-            item = _strip_dir_prefix(item, site_path)
-            item = _strip_dir_prefix(item, work_dir)
-            item = _strip_dir_prefix(item, base_dir)
-            item = item.lstrip("/\\")
-            t.append(item)
+            cached = frame_cache.get(item)
+            if cached is None:
+                stripped = item
+                if site_len and (
+                    stripped.startswith(site_slash) or stripped.startswith(site_bslash)
+                ):
+                    stripped = stripped[site_len:]
+                if work_len and (
+                    stripped.startswith(work_slash) or stripped.startswith(work_bslash)
+                ):
+                    stripped = stripped[work_len:]
+                if base_len and (
+                    stripped.startswith(base_slash) or stripped.startswith(base_bslash)
+                ):
+                    stripped = stripped[base_len:]
+                stripped = stripped.lstrip("/\\")
+                frame_cache[item] = stripped
+                cached = stripped
+            t.append(cached)
         res.append(";".join(t))
     return res
