@@ -16,7 +16,6 @@ from typing import Any, Final, Union
 from rich.table import Table
 
 from . import logger
-from ._telexsys import sched_yield
 from .config import TeleXSamplerConfig
 from .flamegraph import FlameGraph, process_stack_trace
 from .sampler import (
@@ -513,34 +512,68 @@ class FlameGraphSaver:
         self.site_path = site.getsitepackages()[0]
         self.work_dir = os.getcwd()
         self.title = TITLE
-        self.lines = sampler.dumps().splitlines()  # no more last empty line
-        if not self.full_path:
-            self.lines = process_stack_trace(self.lines, self.site_path, self.work_dir)
+        self._lines: list[str] | None = None
 
         self.timeout = False
         self.pid = os.getpid()
 
-    def _save_html(self, filename: str) -> None:
-        fg = FlameGraph(
-            self.lines,
-            title=TITLE,
-            command=" ".join([sys.executable, *sys.argv]),
-            package_path=os.path.dirname(self.site_path),
-            work_dir=self.work_dir,
-            inverted=self.inverted,
-            width=self.width,
-            interval=self.interval,
-            time_mode=self.time_mode,
+    @property
+    def lines(self) -> list[str]:
+        if self._lines is None:
+            raw_lines = self.sampler.dumps().splitlines()
+            if not self.full_path:
+                raw_lines = process_stack_trace(raw_lines, self.site_path, self.work_dir)
+            self._lines = raw_lines
+        return self._lines
+
+    @lines.setter
+    def lines(self, value: list[str]) -> None:
+        self._lines = value
+
+    def _can_use_direct_export(self) -> bool:
+        return (
+            self._lines is None
+            and not getattr(self.sampler, "_middleware", None)
+            and hasattr(self.sampler, "dump_flamegraph_payload")
         )
 
-        fg.parse_input()
-        html_content = fg.generate_html()
+    def _save_html(self, filename: str) -> None:
+        if self._can_use_direct_export():
+            html_content, sample_count = FlameGraph.render_from_sampler(
+                self.sampler,
+                title=TITLE,
+                command=" ".join([sys.executable, *sys.argv]),
+                site_path=self.site_path,
+                package_path=os.path.dirname(self.site_path),
+                work_dir=self.work_dir,
+                full_path=self.full_path,
+                inverted=self.inverted,
+                width=self.width,
+                interval=self.interval,
+                time_mode=self.time_mode,
+            )
+        else:
+            fg = FlameGraph(
+                self.lines,
+                title=TITLE,
+                command=" ".join([sys.executable, *sys.argv]),
+                package_path=os.path.dirname(self.site_path),
+                work_dir=self.work_dir,
+                inverted=self.inverted,
+                width=self.width,
+                interval=self.interval,
+                time_mode=self.time_mode,
+            )
+            fg.parse_input()
+            html_content = fg.generate_html()
+            sample_count = fg.sample_count
+
         with open(filename, "w+", encoding="utf-8") as fp:
             fp.write(html_content)
 
-        if fg.sample_count < _MIN_SAMPLE_COUNT:
+        if sample_count < _MIN_SAMPLE_COUNT:
             logger.log_warning_panel(
-                f"Sample count {fg.sample_count} is a little bit low, "
+                f"Sample count {sample_count} is a little bit low, "
                 "you may need to decrease the sampling interval using "
                 "--interval {val}."
             )
@@ -710,13 +743,20 @@ class FlameGraphSaver:
                 f"Process {self.pid} are waiting for {self.sampler.child_cnt} "
                 "child processes to complete"
             )
+        sleep_sec = 0.001
+        suffix = f"{self.pid}.folded"
+        cwd = os.getcwd()
         while len(res) != self.sampler.child_cnt:
-            sched_yield()
-            files = os.listdir(os.getcwd())
-            res = [file for file in files if file.endswith(f"{self.pid}.folded")]
+            files = os.listdir(cwd)
+            res = [file for file in files if file.endswith(suffix)]
+            if len(res) == self.sampler.child_cnt:
+                break
             if time.time() - begin > self.timeout_limit:  # pragma: no cover
                 self.timeout = True
                 break
+            time.sleep(sleep_sec)
+            if sleep_sec < 0.02:
+                sleep_sec = min(sleep_sec * 2.0, 0.02)
         if self.timeout:  # pragma: no cover
             logger.log_error_panel("Timeout waiting for child processes to complete")
 

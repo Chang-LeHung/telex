@@ -9,6 +9,7 @@ from threading import Thread
 from types import FrameType
 
 __version__: str
+_INTERNAL_FRAMES_ACTIVE: int
 
 def current_frames() -> dict[int, FrameType]: ...
 def unix_micro_time() -> int: ...
@@ -183,6 +184,18 @@ class Sampler:
         """dump the sampled frames to a string"""
         ...
 
+    def dump_flamegraph_payload(
+        self,
+        site_path: str = "",
+        work_dir: str = "",
+        package_path: str = "",
+        telex_pkg_dir: str = "",
+        full_path: bool = False,
+        pid_prefix: str = "",
+    ) -> tuple[str, int, int, int, int]:
+        """directly export compact FlameGraph v2 frames & tree JSON payload"""
+        ...
+
 class AsyncSampler:
     def __init__(self) -> None:
         # sampling interval in microseconds
@@ -225,6 +238,18 @@ class AsyncSampler:
         dump the sampled frames to a string
         a stack trace per line, last line is empty.
         """
+        ...
+
+    def dump_flamegraph_payload(
+        self,
+        site_path: str = "",
+        work_dir: str = "",
+        package_path: str = "",
+        telex_pkg_dir: str = "",
+        full_path: bool = False,
+        pid_prefix: str = "",
+    ) -> tuple[str, int, int, int, int]:
+        """directly export compact FlameGraph v2 frames & tree JSON payload"""
         ...
 
     def _async_routine(self, sig_num: int, frame: FrameType | None) -> None:

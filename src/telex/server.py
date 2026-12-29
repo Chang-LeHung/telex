@@ -140,8 +140,7 @@ class TeleXHandler(BaseHTTPRequestHandler):
         self.wfile.write(self.resp.buf.getvalue())
 
     def do_GET(self):
-        parsed_url = urlparse(self.path)
-        path = parsed_url.path
+        path = self.req.url if hasattr(self, "req") else urlparse(self.path).path
         if path in self.routers[GET]:
             self.resp.start()
             self.routers[GET][path](self.req, self.resp)
@@ -152,8 +151,6 @@ class TeleXHandler(BaseHTTPRequestHandler):
         self.send_error_response(HTTPStatus.NOT_FOUND.value, HTTPStatus.NOT_FOUND.phrase)
 
     def do_POST(self):
-        parsed_url = urlparse(self.path)
-
         # Validate request body size
         max_body_size = 10 * 1024 * 1024  # 10MB limit
         content_length = self.req.content_length
@@ -163,7 +160,7 @@ class TeleXHandler(BaseHTTPRequestHandler):
             )
             return
 
-        path = parsed_url.path
+        path = self.req.url if hasattr(self, "req") else urlparse(self.path).path
         if path in self.routers[POST]:
             self.req.body = self.rfile.read(content_length)
             resp = self.resp

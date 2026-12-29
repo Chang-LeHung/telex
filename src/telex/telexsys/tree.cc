@@ -19,11 +19,7 @@ struct Node {
     Node* child;
     Node* sibling;
 
-    // no virtual destructor to save memory
-    ~Node() {
-        delete child;
-        delete sibling;
-    }
+    ~Node() = default;
 };
 
 
@@ -133,10 +129,23 @@ struct StackTree {
     }
 
     virtual ~StackTree() {
-        // Use iterative deletion to avoid stack overflow
-        if (root != nullptr) {
-            delete root;
-            root = nullptr;
+        // Iterative deletion to avoid call-stack overflow on deep/wide trees
+        if (root == nullptr) {
+            return;
+        }
+        std::vector<Node*> stack;
+        stack.push_back(root);
+        root = nullptr;
+        while (!stack.empty()) {
+            Node* cur = stack.back();
+            stack.pop_back();
+            if (cur->child != nullptr) {
+                stack.push_back(cur->child);
+            }
+            if (cur->sibling != nullptr) {
+                stack.push_back(cur->sibling);
+            }
+            delete cur;
         }
     }
 };
@@ -166,9 +175,11 @@ char*
 Dumps(StackTree* tree) {
     std::ostringstream s;
     tree->Save(s);
-    char* res = (char*)malloc(s.str().size() + 1);
-    // use memcpy
-    memcpy(res, s.str().c_str(), s.str().size() + 1);
+    std::string out = s.str();
+    char* res = (char*)malloc(out.size() + 1);
+    if (res != nullptr) {
+        memcpy(res, out.c_str(), out.size() + 1);
+    }
     return res;  // move res to caller
 }
 
