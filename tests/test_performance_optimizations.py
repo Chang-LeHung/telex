@@ -22,9 +22,23 @@ from collections import defaultdict
 from telex import _gc_stats, _telexsys
 from telex.chrome_trace_converter import ChromeTraceConverter
 from telex.flamegraph import FlameGraph, process_stack_trace
-from telex.sampler import TelexSysAsyncSampler
 
 from .base import TestBase
+
+
+def _make_async_sampler(
+    *,
+    focus_mode: bool = False,
+    tree_mode: bool = False,
+    ignore_self: bool = False,
+) -> _telexsys.AsyncSampler:
+    """Create a C AsyncSampler directly (cross-platform; no POSIX SIGPROF needed)."""
+    s = _telexsys.AsyncSampler()
+    s.focus_mode = focus_mode
+    s.tree_mode = tree_mode
+    s.ignore_self = ignore_self
+    s.sampling_tid = threading.get_ident()
+    return s
 
 
 def _extract_embedded_json(html_content: str) -> dict:
@@ -57,9 +71,8 @@ class TestPerformanceOptimizations(TestBase):
             self.assertTrue(s.tree_mode)
 
     def test_sampler_dynamic_reconfiguration_invalidates_cache(self):
-        s = TelexSysAsyncSampler(focus_mode=False, tree_mode=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(focus_mode=False, tree_mode=False)
+        s.start()
 
         def leaf_marker(n: int) -> None:
             if n > 0:
@@ -93,16 +106,15 @@ class TestPerformanceOptimizations(TestBase):
                 for fr in frames:
                     self.assertIn("leaf_marker", fr)
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
     def test_direct_c_flamegraph_export_matches_text_pipeline(self):
         site_path = site.getsitepackages()[0]
         work_dir = os.getcwd()
         package_path = os.path.dirname(site_path)
 
-        s = TelexSysAsyncSampler(ignore_self=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(ignore_self=False)
+        s.start()
 
         def branch_a(depth: int) -> None:
             if depth > 0:
@@ -120,7 +132,7 @@ class TestPerformanceOptimizations(TestBase):
             for _ in range(7):
                 branch_b()
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
         html_direct, total_direct = FlameGraph.render_from_sampler(
             s,
@@ -269,9 +281,8 @@ class TestPerformanceOptimizations(TestBase):
         self.assertEqual(res["type_counter"], {"Ephemeral": 1})
 
     def test_tree_mode_call_site_line_numbers(self):
-        s = TelexSysAsyncSampler(tree_mode=True, ignore_self=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(tree_mode=True, ignore_self=False)
+        s.start()
         recorded_lines: list[int] = []
 
         def callee():
@@ -285,7 +296,7 @@ class TestPerformanceOptimizations(TestBase):
         try:
             caller()
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
         dump = s.dumps()
         # Two distinct call-site lines in caller() must produce 2 distinct stack lines
@@ -294,9 +305,8 @@ class TestPerformanceOptimizations(TestBase):
         self.assertEqual(sum(int(ln.rsplit(" ", 1)[1]) for ln in lines), 2)
 
     def test_recycled_tid_updates_thread_name(self):
-        s = TelexSysAsyncSampler(ignore_self=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(ignore_self=False)
+        s.start()
         try:
             # Spawn sequential threads (OS commonly recycles pthread_t between runs)
             for idx in range(20):
@@ -315,16 +325,15 @@ class TestPerformanceOptimizations(TestBase):
                 release.set()
                 t.join()
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
         dump = s.dumps()
         for idx in range(20):
             self.assertIn(f"RecycledWorker-{idx};", dump)
 
     def test_duplicate_code_labels_merged(self):
-        s = TelexSysAsyncSampler(ignore_self=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(ignore_self=False)
+        s.start()
         try:
             for _ in range(10):
                 exec(
@@ -332,7 +341,7 @@ class TestPerformanceOptimizations(TestBase):
                     {"s": s, "sys": sys},
                 )
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
         dump_lines = s.dumps().splitlines()
         # All 10 distinct <string>:<module>:1 PyCodeObjects must merge into ONE line!
@@ -419,9 +428,8 @@ class TestPerformanceOptimizations(TestBase):
         self.assertEqual(s.sampling_interval, 1000)
 
     def test_regex_callback_mutating_sampler_config_mid_sample(self):
-        s = TelexSysAsyncSampler(focus_mode=False, tree_mode=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(focus_mode=False, tree_mode=False)
+        s.start()
         mutated = [False]
 
         class MutatingPattern:
@@ -452,7 +460,7 @@ class TestPerformanceOptimizations(TestBase):
             dump = s.dumps()
             self.assertIn("probe_fn", dump)
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
     def test_gc_stats_evil_metaclass_getattr_mutating_objects(self):
         # Regression test for UAF when getattr(tp, "__sizeof__") clears `objects`
@@ -480,9 +488,8 @@ class TestPerformanceOptimizations(TestBase):
     def test_regex_epoch_not_poisoned_when_regex_changes_mid_stack(self):
         # Regression test: mutating regex_patterns on frame 0 must NOT stamp
         # stale regex results onto subsequent frames under the new regex_epoch.
-        s = TelexSysAsyncSampler(focus_mode=False, tree_mode=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(focus_mode=False, tree_mode=False)
+        s.start()
         switched = [False]
 
         class SwitchingPattern:
@@ -509,15 +516,14 @@ class TestPerformanceOptimizations(TestBase):
             dump = s.dumps()
             self.assertIn("target_leaf_marker", dump)
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
     def test_cross_thread_cold_queue_epoch_not_poisoned(self):
         # Regression test: mutating focus_mode in thread 1's cold callback must
         # NOT allow thread 2 (still in the same cold_q with stale cfg) to populate
         # the new epoch's L1/L2 cache with stale focus_mode=False stdlib frames.
-        s = TelexSysAsyncSampler(focus_mode=False, tree_mode=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(focus_mode=False, tree_mode=False)
+        s.start()
 
         ready = threading.Event()
         release = threading.Event()
@@ -562,7 +568,7 @@ class TestPerformanceOptimizations(TestBase):
         finally:
             release.set()
             t.join()
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
     def test_regex_pattern_del_sees_invalidated_cache(self):
         s = _telexsys.AsyncSampler()
@@ -589,9 +595,8 @@ class TestPerformanceOptimizations(TestBase):
             s.stop()
 
     def test_recycled_tid_with_gc_aba_pointer_reuse(self):
-        s = TelexSysAsyncSampler(ignore_self=False)
-        s.sampling_tid = threading.get_ident()
-        _telexsys.AsyncSampler.start(s)
+        s = _make_async_sampler(ignore_self=False)
+        s.start()
         try:
             for idx in range(30):
                 ready = threading.Event()
@@ -611,7 +616,7 @@ class TestPerformanceOptimizations(TestBase):
                 del t
                 gc.collect()
         finally:
-            _telexsys.AsyncSampler.stop(s)
+            s.stop()
 
         dump = s.dumps()
         for idx in range(30):
